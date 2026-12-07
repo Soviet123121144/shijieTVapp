@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="38dp"
+        android:paddingTop="28dp"
+        android:paddingRight="38dp"
+        android:paddingBottom="18dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="76dp" android:gravity="center_vertical" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="设置" android:textColor="@color/text_primary" android:textSize="34sp" android:textStyle="bold" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="管理配置源、播放体验和应用偏好。" android:textColor="@color/text_secondary" android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:gravity="top" android:orientation="horizontal">
+            <LinearLayout android:layout_width="240dp" android:layout_height="wrap_content" android:background="@color/surface" android:orientation="vertical" android:padding="12dp">
+                <TextView android:layout_width="match_parent" android:layout_height="52dp" android:background="@color/surface_strong" android:gravity="center_vertical" android:paddingLeft="16dp" android:text="通用设置" android:textColor="@color/text_primary" android:textSize="16sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingLeft="16dp" android:text="配置源" android:textColor="@color/text_secondary" android:textSize="15sp" />
+                <TextView android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingLeft="16dp" android:text="播放设置" android:textColor="@color/text_secondary" android:textSize="15sp" />
+                <TextView android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingLeft="16dp" android:text="直播源" android:textColor="@color/text_secondary" android:textSize="15sp" />
+                <TextView android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingLeft="16dp" android:text="关于视界 TV" android:textColor="@color/text_secondary" android:textSize="15sp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginLeft="32dp" android:layout_weight="1" android:orientation="vertical">
+
+        <LinearLayout android:id="@+id/current_source" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="58dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="首页数据源" />
+            <TextView android:id="@+id/current_source_value" style="@style/SettingsTileValue" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:text="未设置  &gt;" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/source_address" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="140dp" android:layout_height="match_parent" android:text="配置地址" />
+                <TextView android:id="@+id/source_address_value" style="@style/SettingsTileValue" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="添加配置  &gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/source_history" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="配置列表" />
+                <TextView android:id="@+id/source_history_value" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="0 个  &gt;" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/add_source" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="添加配置" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/scan_source" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="手机录入" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/refresh_sources" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="全部刷新" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/cast_phone" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="手机投屏" />
+            <TextView android:id="@+id/cast_phone_value" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="扫码连接  &gt;" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/source_summary" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="72dp" android:layout_marginTop="8dp" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="36dp" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="当前配置状态" />
+                <TextView android:id="@+id/source_state_value" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="未同步  &gt;" />
+            </LinearLayout>
+            <TextView android:id="@+id/source_stats" android:layout_width="match_parent" android:layout_height="28dp" android:ellipsize="end" android:gravity="center_vertical" android:maxLines="1" android:text="添加后会同步并校验 TVBox 配置内容" android:textColor="@color/text_quiet" android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/source_manifest_tile" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="72dp" android:layout_marginTop="8dp" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="36dp" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="自动源清单" />
+                <TextView android:id="@+id/manifest_state_value" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="未检查  &gt;" />
+            </LinearLayout>
+            <TextView android:id="@+id/manifest_detail" android:layout_width="match_parent" android:layout_height="28dp" android:ellipsize="end" android:gravity="center_vertical" android:maxLines="1" android:text="应用会自动订阅远端清单并更新配置源" android:textColor="@color/text_quiet" android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/dns_api_setting" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="140dp" android:layout_height="match_parent" android:text="请求级 DNS" />
+            <TextView android:id="@+id/dns_api_value" style="@style/SettingsTileValue" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="请求使用系统 DNS  &gt;" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/skin_template_setting" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="140dp" android:layout_height="match_parent" android:text="皮肤模板" />
+            <TextView android:id="@+id/skin_template_value" style="@style/SettingsTileValue" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="影院沉浸  &gt;" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/source_auto_update" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="配置列表自动更新" />
+            <TextView android:id="@+id/source_auto_update_value" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="每 12 小时  &gt;" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/edit_source" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="修改当前配置" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/delete_source" style="@style/SettingsDangerTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="删除当前配置" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/edit_update_endpoint" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="120dp" android:layout_height="match_parent" android:text="更新来源" />
+                <TextView android:id="@+id/update_endpoint" style="@style/SettingsTileValue" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="未配置  &gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/auto_update_check" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="自动更新" />
+                <TextView android:id="@+id/auto_update_value" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="已关闭  &gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/check_update" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="立即检查" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView android:id="@+id/update_status" android:layout_width="match_parent" android:layout_height="34dp" android:ellipsize="end" android:gravity="center_vertical" android:maxLines="1" android:paddingLeft="16dp" android:paddingRight="16dp" android:text="配置电脑更新目录或更新接口后可检查新版本" android:textColor="@color/warning" android:textSize="13sp" />
+
+        <LinearLayout android:id="@+id/live_source_setting" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="58dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="150dp" android:layout_height="match_parent" android:text="直播源配置列表" />
+            <TextView android:id="@+id/live_source_setting_value" style="@style/SettingsTileValue" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="使用当前配置  &gt;" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/add_live_source" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="添加直播源" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/edit_live_source" style="@style/SettingsTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="修改当前直播源" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/delete_live_source" style="@style/SettingsDangerTile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginLeft="8dp" android:layout_weight="1" android:orientation="horizontal">
+                <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="删除当前直播源" />
+                <TextView style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="&gt;" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/clear_app_cache" style="@style/SettingsDangerTile" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="清空 APP 缓存" />
+            <TextView android:id="@+id/cache_size_value" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="计算中  &gt;" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/about_app" style="@style/SettingsTile" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView style="@style/SettingsTileLabel" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="关于视界 TV" />
+            <TextView android:id="@+id/settings_version" style="@style/SettingsTileValue" android:layout_width="wrap_content" android:layout_height="match_parent" android:text="v0.3.0  &gt;" />
+        </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
+

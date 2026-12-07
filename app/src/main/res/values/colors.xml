@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#070708</color>
+    <color name="surface">#111113</color>
+    <color name="surface_strong">#1B1B1F</color>
+    <color name="surface_soft">#25252B</color>
+    <color name="text_primary">#F7F7F8</color>
+    <color name="text_secondary">#B5B5BD</color>
+    <color name="text_quiet">#777781</color>
+    <color name="accent">#FF4D61</color>
+    <color name="accent_dark">#D92C45</color>
+    <color name="accent_tint">#2A1B21</color>
+    <color name="accent_tint_border">#59303A</color>
+    <color name="danger_surface">#2A1A1F</color>
+    <color name="success">#42D392</color>
+    <color name="warning">#F1B84B</color>
+    <color name="divider">#2A2A2F</color>
+    <color name="scrim_hero">#E6070708</color>
+    <color name="scrim_card">#D9070708</color>
+    <color name="transparent">#00000000</color>
+</resources>

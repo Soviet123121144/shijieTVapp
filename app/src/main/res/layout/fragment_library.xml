@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:padding="38dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="58dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/library_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="@color/text_primary" android:textSize="28sp" android:textStyle="bold" />
+        <TextView android:id="@+id/library_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="16dp" android:textColor="@color/text_secondary" android:textSize="15sp" />
+        <Button android:id="@+id/library_select" style="@style/SecondaryButton" android:layout_width="150dp" android:layout_height="52dp" android:text="选择删除" />
+        <Button android:id="@+id/library_delete" style="@style/DangerButton" android:layout_width="170dp" android:layout_height="52dp" android:layout_marginLeft="10dp" android:text="删除所选" android:visibility="gone" />
+        <Button android:id="@+id/library_cancel" style="@style/SecondaryButton" android:layout_width="120dp" android:layout_height="52dp" android:layout_marginLeft="10dp" android:text="取消" android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/library_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="暂无记录" android:textColor="@color/text_quiet" android:textSize="18sp" />
+
+    <GridView android:id="@+id/library_grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="14dp" android:layout_weight="1" android:columnWidth="185dp" android:drawSelectorOnTop="true" android:horizontalSpacing="18dp" android:listSelector="@drawable/bg_grid_item_selector" android:numColumns="auto_fit" android:stretchMode="columnWidth" android:verticalSpacing="20dp" />
+</LinearLayout>

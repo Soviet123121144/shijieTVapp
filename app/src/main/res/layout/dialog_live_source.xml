@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="560dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="24dp"
+    android:paddingTop="8dp"
+    android:paddingRight="24dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="直播源名称"
+        android:textColor="@color/text_secondary"
+        android:textSize="15sp" />
+
+    <EditText
+        android:id="@+id/live_source_name"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:hint="可留空自动生成"
+        android:inputType="text"
+        android:singleLine="true"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_quiet"
+        android:textSize="16sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="直播源接口"
+        android:textColor="@color/text_secondary"
+        android:textSize="15sp" />
+
+    <EditText
+        android:id="@+id/live_source_url"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:hint="https://服务器/live.txt 或 live.json"
+        android:inputType="textUri"
+        android:singleLine="true"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_quiet"
+        android:textSize="16sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="支持 M3U、频道名/地址文本及 TVBox lives JSON。"
+        android:textColor="@color/text_quiet"
+        android:textSize="13sp" />
+</LinearLayout>

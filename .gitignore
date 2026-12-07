@@ -1,0 +1,32 @@
+# Gradle / Android 构建产物
+.gradle/
+build/
+**/build/
+.idea/
+*.iml
+local.properties
+captures/
+*.hprof
+*.apk
+*.aab
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+*.log
+
+# 本机工具、调试与备份（不入库）
+tools/
+docs/
+ui-design/
+design-system/
+output/
+backup/
+.tv-mirror/
+.playwright-cli/
+.reverse-cases/
+.firecrawl/
+.gstack/
+.vscode/
+*.cmd
+CHANGELOG.md

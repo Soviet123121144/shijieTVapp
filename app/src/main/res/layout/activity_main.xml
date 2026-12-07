@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/top_navigation"
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:background="@color/bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="18dp"
+        android:paddingRight="18dp">
+
+        <LinearLayout
+            android:layout_width="@dimen/sidebar_width"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:contentDescription="@string/app_name"
+                android:src="@mipmap/ic_launcher" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textColor="@color/text_primary"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/app_version"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="v0.3.0"
+                    android:textColor="@color/text_quiet"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:descendantFocusability="afterDescendants"
+            android:fillViewport="true"
+            android:focusable="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/nav_row"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp">
+
+                <TextView android:id="@+id/nav_home" style="@style/TopNavText" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/home" />
+                <TextView android:id="@+id/nav_search" style="@style/TopNavText" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginLeft="4dp" android:text="@string/search" />
+                <TextView android:id="@+id/nav_category" style="@style/TopNavText" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginLeft="4dp" android:text="@string/categories" />
+                <TextView android:id="@+id/nav_live" style="@style/TopNavText" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginLeft="4dp" android:text="@string/live" />
+                <TextView android:id="@+id/nav_favorites" style="@style/TopNavText" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginLeft="4dp" android:text="@string/favorites" />
+                <TextView android:id="@+id/nav_history" style="@style/TopNavText" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginLeft="4dp" android:text="@string/history" />
+                <TextView android:id="@+id/nav_settings" style="@style/TopNavText" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginLeft="4dp" android:text="@string/settings" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/source_status"
+            android:layout_width="190dp"
+            android:layout_height="42dp"
+            android:layout_marginLeft="10dp"
+            android:background="@drawable/bg_secondary_button_selector"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:textColor="@color/warning"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/header_clock"
+            android:layout_width="72dp"
+            android:layout_height="42dp"
+            android:layout_marginLeft="6dp"
+            android:contentDescription="@string/current_time"
+            android:gravity="center"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <FrameLayout
+        android:id="@+id/content_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

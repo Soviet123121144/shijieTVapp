@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="640dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_source_picker_panel"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/source_picker_title"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_secondary_button"
+        android:gravity="center"
+        android:minWidth="150dp"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:text="请选择数据源"
+        android:textColor="@color/warning"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <GridView
+        android:id="@+id/source_picker_grid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:columnWidth="190dp"
+        android:gravity="center"
+        android:horizontalSpacing="4dp"
+        android:numColumns="3"
+        android:paddingLeft="1dp"
+        android:paddingRight="1dp"
+        android:stretchMode="columnWidth"
+        android:verticalSpacing="4dp" />
+</LinearLayout>

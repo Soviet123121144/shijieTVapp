@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">视界 TV</string>
+    <string name="home">首页</string>
+    <string name="search">搜索</string>
+    <string name="search_input_hint">请输入要搜索的内容</string>
+    <string name="search_source_select">指定搜索源</string>
+    <string name="search_source_all">全部搜索源</string>
+    <string name="search_clear">清空</string>
+    <string name="search_remote">系统输入</string>
+    <string name="search_delete">删除</string>
+    <string name="cancel">取消</string>
+    <string name="categories">分类</string>
+    <string name="live">直播</string>
+    <string name="favorites">收藏</string>
+    <string name="history">播放记录</string>
+    <string name="sources">配置源</string>
+    <string name="settings">设置</string>
+    <string name="continue_play">继续播放</string>
+    <string name="view_detail">查看详情</string>
+    <string name="config_interface">配置接口</string>
+    <string name="config_url_hint">每行一个 TVBox 配置接口，支持中文地址和任意后缀</string>
+    <string name="config_phone_fill">用手机扫码填入</string>
+    <string name="config_auto_name_hint">支持多仓批量导入。接口按 TVBox 配置格式解析，不限制文件后缀。</string>
+    <string name="pairing_qr_description">手机配对二维码</string>
+    <string name="pairing_same_network">手机连接同一网络后扫码</string>
+    <string name="pairing_waiting">等待手机提交配置接口</string>
+    <string name="pairing_session_notice">此地址仅在当前窗口打开期间有效。</string>
+    <string name="category_browse">&#x5206;&#x7C7B;&#x6D4F;&#x89C8;</string>
+    <string name="category_item_count">%1$d &#x9879;</string>
+    <string name="category_item_progress">%1$d / %2$d &#x9879;</string>
+    <string name="category_loading_title">%1$s &#xB7; &#x52A0;&#x8F7D;&#x4E2D;</string>
+    <string name="category_filter_label">%1$s&#xFF1A;</string>
+    <string name="current_time">&#x5F53;&#x524D;&#x65F6;&#x95F4;</string>
+</resources>

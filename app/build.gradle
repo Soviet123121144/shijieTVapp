@@ -1,0 +1,125 @@
+plugins {
+    id "com.android.application"
+}
+
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+def configuredUpdateUrl = (project.findProperty("SHIJIE_UPDATE_URL") ?: "http://192.168.31.241:8000").toString()
+def escapedUpdateUrl = configuredUpdateUrl.replace("\\", "\\\\").replace("\"", "\\\"")
+def configuredSourceManifestUrl = (project.findProperty("SHIJIE_SOURCE_MANIFEST_URL")
+        ?: "https://soviet123121144.github.io/shijietv/sources.json").toString()
+def escapedSourceManifestUrl = configuredSourceManifestUrl.replace("\\", "\\\\").replace("\"", "\\\"")
+def configuredVersionCode = (project.findProperty("APP_VERSION_CODE") ?: "10201").toString().toInteger()
+def configuredVersionName = (project.findProperty("APP_VERSION_NAME") ?: "1.2.1").toString()
+
+android {
+    namespace "com.shijie.tv"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.shijie.tv"
+        minSdk 16
+        targetSdk 28
+        versionCode configuredVersionCode
+        versionName configuredVersionName
+        buildConfigField "String", "UPDATE_MANIFEST_URL", "\"${escapedUpdateUrl}\""
+        buildConfigField "String", "SOURCE_MANIFEST_URL", "\"${escapedSourceManifestUrl}\""
+    }
+
+    signingConfigs {
+        debug {
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+        disable "ExpiredTargetSdkVersion", "GradleDependency", "DiscouragedApi"
+    }
+
+    packaging {
+        resources {
+            excludes += ["META-INF/services/org.xmlpull.v1.XmlPullParserFactory"]
+        }
+    }
+}
+
+dependencies {
+    implementation "com.google.zxing:core:3.3.3"
+    implementation "org.nanohttpd:nanohttpd:2.3.1"
+    implementation "com.google.android.exoplayer:exoplayer-core:2.17.1"
+    implementation "com.google.android.exoplayer:exoplayer-hls:2.17.1"
+    implementation "com.google.android.exoplayer:exoplayer-dash:2.17.1"
+    implementation "com.squareup.okhttp3:okhttp:3.12.13"
+    implementation "org.conscrypt:conscrypt-android:2.5.3"
+    testImplementation "net.sf.kxml:kxml2:2.3.0"
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20240303"
+}
+
+tasks.register("writeDebugUpdateManifest") {
+    doLast {
+        File outputDirectory = file("${buildDir}/outputs/apk/debug")
+        File apk = new File(outputDirectory, "app-debug.apk")
+        if (!apk.isFile()) throw new GradleException("Debug APK not found: ${apk}")
+
+        File metadataFile = new File(outputDirectory, "output-metadata.json")
+        def metadata = metadataFile.isFile() ? new JsonSlurper().parseText(metadataFile.getText("UTF-8")) : null
+        def element = metadata?.elements ? metadata.elements[0] : null
+        int versionCode = element?.versionCode ? element.versionCode as int : 1
+        String versionName = element?.versionName ? element.versionName.toString() : "debug"
+        byte[] bytes = apk.bytes
+        String sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).collect { String.format("%02x", it) }.join()
+        String updateBaseUrl = (project.findProperty("SHIJIE_UPDATE_URL") ?: "http://192.168.31.241:8000").toString().replaceAll('/+$', '')
+        Map manifest = [
+                versionCode: versionCode,
+                versionName: versionName,
+                apkUrl: "${updateBaseUrl}/app-debug.apk",
+                sha256: sha256,
+                size: apk.length(),
+                minSdk: 16,
+                notes: "Local debug build",
+                mandatory: false
+        ]
+        String manifestJson = JsonOutput.prettyPrint(JsonOutput.toJson(manifest))
+        new File(outputDirectory, "update.json").setText(manifestJson, "UTF-8")
+
+        File additionalOutputDirectory = file("${rootProject.projectDir}/output")
+        if (!additionalOutputDirectory.exists()) additionalOutputDirectory.mkdirs()
+        File mirroredApk = new File(additionalOutputDirectory, "app-debug.apk")
+        mirroredApk.bytes = bytes
+        new File(additionalOutputDirectory, "update.json").setText(manifestJson, "UTF-8")
+    }
+}
+
+afterEvaluate {
+    tasks.named("assembleDebug") {
+        finalizedBy("writeDebugUpdateManifest")
+    }
+}

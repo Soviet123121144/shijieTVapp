@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Holo.NoActionBar.Fullscreen">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="PlayerTheme" parent="AppTheme" />
+    <style name="TopNavText">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">76dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">20dp</item>
+        <item name="android:paddingRight">20dp</item>
+        <item name="android:background">@drawable/bg_nav_selector</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:singleLine">true</item>
+    </style>
+    <style name="PrimaryButton">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minWidth">144dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">22dp</item>
+        <item name="android:paddingRight">22dp</item>
+        <item name="android:background">@drawable/bg_primary_button_selector</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="SecondaryButton" parent="PrimaryButton">
+        <item name="android:background">@drawable/bg_secondary_button_selector</item>
+    </style>
+    <style name="CategoryButton" parent="PrimaryButton">
+        <item name="android:background">@drawable/bg_category_button_selector</item>
+        <item name="android:minWidth">96dp</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">18dp</item>
+    </style>
+    <style name="CategoryFilterButton" parent="CategoryButton">
+        <item name="android:minWidth">72dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+    </style>
+    <style name="DangerButton" parent="PrimaryButton">
+        <item name="android:background">@drawable/bg_danger_button_selector</item>
+    </style>
+    <style name="SettingsTile">
+        <item name="android:background">@drawable/bg_card_selector</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingLeft">22dp</item>
+        <item name="android:paddingRight">22dp</item>
+    </style>
+    <style name="SettingsTileLabel">
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="SettingsTileValue">
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">center_vertical|right</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="SettingsDangerTile" parent="SettingsTile">
+        <item name="android:background">@drawable/bg_danger_button_selector</item>
+    </style>
+    <style name="SettingsTileButton">
+        <item name="android:background">@drawable/bg_card_selector</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical|left</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingLeft">22dp</item>
+        <item name="android:paddingRight">22dp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="SettingsDangerTileButton" parent="SettingsTileButton">
+        <item name="android:background">@drawable/bg_danger_button_selector</item>
+    </style>
+    <style name="SkinTemplateCard">
+        <item name="android:background">@drawable/bg_skin_template_selector</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">top</item>
+    </style>
+    <style name="SearchPanelButton" parent="SecondaryButton">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
+    </style>
+    <style name="SearchKeyButton" parent="SearchPanelButton">
+        <item name="android:textSize">18sp</item>
+        <item name="android:paddingLeft">0dp</item>
+        <item name="android:paddingRight">0dp</item>
+    </style>
+</resources>
