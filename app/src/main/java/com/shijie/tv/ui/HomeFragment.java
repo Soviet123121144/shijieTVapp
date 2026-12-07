@@ -70,7 +70,15 @@ public class HomeFragment extends Fragment {
             public void onPosterClick(MediaEntry item) { ((MainActivity) getActivity()).showDetail(item); }
         });
         adapter.attachTo(grid);
-        view.findViewById(R.id.refresh_home).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { load(true); } });
+        view.findViewById(R.id.refresh_home).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (homePage != null && homePage.items != null && !homePage.items.isEmpty()) {
+                    ((MainActivity) getActivity()).showDetail(homePage.items.get(0));
+                } else {
+                    load(true);
+                }
+            }
+        });
         View historyCard = view.findViewById(R.id.home_history_card);
         if (historyCard != null) historyCard.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { ((MainActivity) getActivity()).showLibrary("history", "播放记录"); }
@@ -190,7 +198,7 @@ public class HomeFragment extends Fragment {
     }
 
     private Button addCategoryButton(String label) {
-        Button button = (Button) LayoutInflater.from(getActivity()).inflate(R.layout.item_category, categoryRow, false);
+        Button button = (Button) LayoutInflater.from(getActivity()).inflate(R.layout.item_home_category, categoryRow, false);
         button.setText(label == null || label.length() == 0 ? "未命名" : label);
         categoryRow.addView(button);
         return button;
