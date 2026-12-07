@@ -103,7 +103,7 @@ public class DetailFragment extends Fragment {
             episodes.addView(label, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout row = null;
             for (int i = 0; i < line.episodes.size(); i++) {
-                if (i % 8 == 0) {
+                if (i % 12 == 0) {
                     row = new LinearLayout(getActivity());
                     row.setOrientation(LinearLayout.HORIZONTAL);
                     row.setGravity(Gravity.LEFT);
@@ -122,7 +122,7 @@ public class DetailFragment extends Fragment {
                 button.setBackgroundResource(R.drawable.bg_secondary_button_selector);
                 button.setFocusable(true);
                 button.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { resolveAndPlay(line, episode); } });
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(118), dp(52));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(92), dp(52));
                 params.rightMargin = dp(10);
                 row.addView(button, params);
             }

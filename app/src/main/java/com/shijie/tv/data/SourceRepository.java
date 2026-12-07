@@ -698,7 +698,28 @@ public class SourceRepository {
             }
             result.add(new MultiSourceEntry(label, resolved));
         }
+        // 导航页不可信：只认同站点的配置链接，且至少两条，否则宁可不展开。
+        // 广告页、跳转页里零散的外链不算多仓。
+        String baseHost = hostOf(baseUrl);
+        int sameHost = 0;
+        for (MultiSourceEntry entry : result) {
+            if (baseHost.length() > 0 && baseHost.equalsIgnoreCase(hostOf(entry.url))) sameHost++;
+        }
+        if (sameHost < 2) return new ArrayList<MultiSourceEntry>();
         return result;
+    }
+
+    private static String hostOf(String url) {
+        if (url == null) return "";
+        String value = url.trim();
+        int scheme = value.indexOf("://");
+        if (scheme < 0) return "";
+        String rest = value.substring(scheme + 3);
+        int slash = rest.indexOf('/');
+        String host = slash < 0 ? rest : rest.substring(0, slash);
+        int port = host.indexOf(':');
+        if (port >= 0) host = host.substring(0, port);
+        return host.toLowerCase(Locale.US);
     }
 
     private static boolean looksLikeConfigLink(String href) {
@@ -724,19 +745,15 @@ public class SourceRepository {
     /** 取 <a> 前面紧跟的那小段文字当名字，形如 "<li>自用 <a href=...>"。 */
     private static String nearbyLabel(String html, int anchorStart) {
         if (html == null || anchorStart <= 0) return "";
-        int from = Math.max(0, anchorStart - 160);
-        String prefix = cleanAnchorText(html.substring(from, anchorStart));
-        if (prefix.length() == 0) return "";
-        // 只保留最后一段，避免把整行说明都当名字
-        String[] parts = prefix.split("[|/·、,，:：\\s]+");
-        for (int index = parts.length - 1; index >= 0; index--) {
-            String candidate = parts[index].trim();
-            if (candidate.length() == 0) continue;
-            if (candidate.length() > 16) continue;
-            if (candidate.toLowerCase(Locale.US).contains("http")) continue;
-            return candidate;
-        }
-        return "";
+        int liStart = html.lastIndexOf("<li", anchorStart);
+        if (liStart < 0 || anchorStart - liStart > 400) return "";
+        String segment = cleanAnchorText(html.substring(liStart, anchorStart));
+        if (segment.length() == 0) return "";
+        // "<li>张佬 <a ...>" 里的标签文字就在最前面，取第一个片段
+        String candidate = segment.split("[|/·、,，:：\\s]+")[0].trim();
+        if (candidate.length() == 0 || candidate.length() > 16) return "";
+        if (candidate.toLowerCase(Locale.US).contains("http")) return "";
+        return candidate;
     }
 
     private static String unescapeHtml(String raw) {

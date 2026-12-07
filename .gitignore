@@ -30,3 +30,6 @@ backup/
 .vscode/
 *.cmd
 CHANGELOG.md
+# 根目录方案/报告文档（仅保留 README）
+/*.md
+!/README.md

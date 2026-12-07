@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Button xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/CategoryButton"
-    android:layout_width="wrap_content"
-    android:layout_height="48dp"
-    android:layout_marginRight="8dp"
-    android:maxLines="1" />
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:layout_marginBottom="6dp"
+    android:gravity="center_vertical|start"
+    android:maxLines="1"
+    android:minWidth="0dp"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp" />

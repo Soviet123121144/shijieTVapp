@@ -6,7 +6,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
-import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -70,9 +69,9 @@ public class PosterAdapter extends BaseAdapter {
         return item.sourceId + "\n" + item.siteKey + "\n" + item.id;
     }
 
-    public void attachTo(GridView grid) {
-        grid.setAdapter(this);
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+    public void attachTo(AdapterView<?> view) {
+        ((AdapterView) view).setAdapter(this);
+        view.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 if (listener != null && position >= 0 && position < items.size()) {
                     listener.onPosterClick(getItem(position));

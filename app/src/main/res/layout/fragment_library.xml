@@ -16,5 +16,15 @@
 
     <TextView android:id="@+id/library_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="暂无记录" android:textColor="@color/text_quiet" android:textSize="18sp" />
 
-    <GridView android:id="@+id/library_grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="14dp" android:layout_weight="1" android:columnWidth="185dp" android:drawSelectorOnTop="true" android:horizontalSpacing="18dp" android:listSelector="@drawable/bg_grid_item_selector" android:numColumns="auto_fit" android:stretchMode="columnWidth" android:verticalSpacing="20dp" />
+    <ListView
+        android:id="@+id/library_grid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="14dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:listSelector="@drawable/bg_grid_item_selector"
+        android:paddingBottom="12dp"
+        android:scrollbarStyle="outsideOverlay" />
 </LinearLayout>

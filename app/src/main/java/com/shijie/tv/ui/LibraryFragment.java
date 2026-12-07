@@ -9,7 +9,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.Button;
-import android.widget.GridView;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -58,9 +58,9 @@ public class LibraryFragment extends Fragment {
                 if (selectionMode) toggleSelection(item);
                 else ((MainActivity) getActivity()).showDetail(item);
             }
-        }, true);
+        }, true, R.layout.item_library_row);
         reload();
-        GridView grid = (GridView) root.findViewById(R.id.library_grid);
+        AdapterView<?> grid = (AdapterView<?>) root.findViewById(R.id.library_grid);
         adapter.attachTo(grid);
         grid.setEmptyView(root.findViewById(R.id.library_empty));
         selectButton.setOnClickListener(new View.OnClickListener() {
