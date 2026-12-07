@@ -14,22 +14,3 @@ captures/
 .DS_Store
 Thumbs.db
 *.log
-
-# 本机工具、调试与备份（不入库）
-tools/
-docs/
-ui-design/
-design-system/
-output/
-backup/
-.tv-mirror/
-.playwright-cli/
-.reverse-cases/
-.firecrawl/
-.gstack/
-.vscode/
-*.cmd
-CHANGELOG.md
-# 根目录方案/报告文档（仅保留 README）
-/*.md
-!/README.md
