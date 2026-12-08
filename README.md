@@ -1,6 +1,6 @@
 # 视界 TV
 
-面向 Android 4.1 / API 16 电视设备的轻量 TVBox 配置播放器，目标设备为乐视 LETVX60（ARMv7、Android 4.1.2）。
+面向 Android 4.1 / API 16 电视设备的轻量 TVBox 配置播放器。
 
 ## 功能
 
