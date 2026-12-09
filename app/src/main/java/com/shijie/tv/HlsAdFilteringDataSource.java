@@ -46,11 +46,41 @@ final class HlsAdFilteringDataSource implements DataSource {
 
     @Override
     public long open(DataSpec dataSpec) throws IOException {
+        // 上一次没关干净就再开时，DefaultDataSource 会直接抛 IllegalStateException，
+        // 把真正的网络错误盖掉（电视上重试时必现），这里先强制收尾。
+        if (upstreamOpen) {
+            try {
+                upstream.close();
+            } catch (Exception ignored) {
+            }
+            upstreamOpen = false;
+        }
         filteredData = null;
         filteredPosition = 0;
         openedUri = null;
         responseHeaders = Collections.emptyMap();
 
+        try {
+            return openUpstream(dataSpec);
+        } catch (IOException error) {
+            closeUpstreamQuietly();
+            throw error;
+        } catch (RuntimeException error) {
+            closeUpstreamQuietly();
+            throw error;
+        }
+    }
+
+    private void closeUpstreamQuietly() {
+        if (!upstreamOpen) return;
+        try {
+            upstream.close();
+        } catch (Exception ignored) {
+        }
+        upstreamOpen = false;
+    }
+
+    private long openUpstream(DataSpec dataSpec) throws IOException {
         long length = upstream.open(dataSpec);
         upstreamOpen = true;
         openedUri = upstream.getUri();

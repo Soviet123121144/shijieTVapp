@@ -14,6 +14,9 @@ import java.io.File;
 public class ShijieApplication extends Application {
     public void onCreate() {
         super.onCreate();
+        // 老电视的 IPv6 常常是坏的：域名一旦解析到 AAAA（甚至 2001:: 这类隧道地址）就连不上，
+        // 播放和同步都会报 Failed to connect，这里优先走 IPv4。
+        System.setProperty("java.net.preferIPv4Stack", "true");
         installSpiderCrashBoundary();
         LegacyTlsProvider.install();
         HttpClient.enableLegacyTls(this);

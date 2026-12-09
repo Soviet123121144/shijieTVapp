@@ -26,6 +26,7 @@ import com.shijie.tv.BuildConfig;
 import com.shijie.tv.ConfigClipboardBridge;
 import com.shijie.tv.MainActivity;
 import com.shijie.tv.R;
+import com.shijie.tv.data.ContentRepository;
 import com.shijie.tv.data.SourceRepository;
 import com.shijie.tv.data.AppCache;
 import com.shijie.tv.data.LiveRepository;
@@ -35,6 +36,7 @@ import com.shijie.tv.net.DnsApiSettings;
 import com.shijie.tv.model.SourceRecord;
 import com.shijie.tv.model.LiveSourceRecord;
 import com.shijie.tv.model.TVBoxConfig;
+import com.shijie.tv.model.TVBoxSite;
 import com.shijie.tv.pairing.LanPairingServer;
 import com.shijie.tv.pairing.QrCodeBitmap;
 import com.shijie.tv.pairing.CastManager;
@@ -60,6 +62,7 @@ public class SettingsFragment extends Fragment {
     private TextView sourceAutoUpdateValue;
     private TextView manifestStateValue;
     private TextView manifestDetail;
+    private TextView siteValue;
     private View editSourceButton;
     private View deleteSourceButton;
     private AlertDialog sourcePickerDialog;
@@ -109,6 +112,14 @@ public class SettingsFragment extends Fragment {
         refreshDnsApi();
         refreshLiveSourceValue();
         refreshCacheSize();
+        final View readyRoot = root;
+        readyRoot.postDelayed(new Runnable() {
+            public void run() {
+                Activity activity = getActivity();
+                if (activity == null || activity.getIntent() == null) return;
+                if ("site".equals(activity.getIntent().getStringExtra("open"))) showSitePicker();
+            }
+        }, 1200L);
         return root;
     }
 
@@ -159,6 +170,10 @@ public class SettingsFragment extends Fragment {
         });
         root.findViewById(R.id.source_manifest_tile).setOnClickListener(new View.OnClickListener() {
             public void onClick(View view) { showManifestStatus(); }
+        });
+        siteValue = (TextView) root.findViewById(R.id.site_picker_value);
+        root.findViewById(R.id.site_picker_tile).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View view) { showSitePicker(); }
         });
         refreshManifestStatus();
         editSourceButton.setOnClickListener(new View.OnClickListener() {
@@ -830,6 +845,7 @@ public class SettingsFragment extends Fragment {
         deleteSourceButton.setEnabled(enabled);
         editSourceButton.setAlpha(enabled ? 1f : 0.45f);
         deleteSourceButton.setAlpha(enabled ? 1f : 0.45f);
+        refreshSiteValue();
         if (!enabled) {
             currentSourceValue.setText("未设置  >");
             sourceAddressValue.setText("添加配置  >");
@@ -860,6 +876,133 @@ public class SettingsFragment extends Fragment {
         sourceSummarySignature = buildSourceSummarySignature(currentRecord);
     }
 
+    private void refreshSiteValue() {
+        if (siteValue == null) return;
+        SourceRecord record = repository.active();
+        if (record == null || record.rawConfig.length() == 0) {
+            siteValue.setText("自动选择  >");
+            return;
+        }
+        String key = repository.chosenSite(record.id);
+        boolean manual = key.length() > 0;
+        if (!manual) key = repository.preferredSite(record.id);
+        if (key.length() == 0) {
+            siteValue.setText("自动选择  >");
+            return;
+        }
+        String name = key;
+        String fallback = "";
+        boolean playable = true;
+        try {
+            TVBoxConfig config = parseActiveConfig(record);
+            TVBoxSite site = config.findSite(key);
+            if (site != null) {
+                playable = isPlayableHere(site);
+                if (site.name.length() > 0) name = site.name;
+            }
+            if (!playable && manual) {
+                // 以前选的插件源在这台机器上跑不起来，改按自动挑源展示
+                manual = false;
+                String auto = repository.preferredSite(record.id);
+                if (auto.length() > 0) {
+                    TVBoxSite autoSite = config.findSite(auto);
+                    key = auto;
+                    name = autoSite != null && autoSite.name.length() > 0 ? autoSite.name : auto;
+                }
+            }
+            if (manual) {
+                String effective = ContentRepository.get(getActivity()).effectiveHomeSite(record.id);
+                if (effective.length() > 0 && !effective.equals(key)) {
+                    TVBoxSite alt = config.findSite(effective);
+                    fallback = alt != null && alt.name.length() > 0 ? alt.name : effective;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        String text = (manual ? "" : "自动 · ") + name;
+        if (!playable) text = text + "（插件源）";
+        if (fallback.length() > 0) text = text + "（暂用 " + fallback + "）";
+        siteValue.setText(text + "  >");
+        android.util.Log.i("ShijieTV", "影源行显示：" + text + " key=" + key);
+    }
+
+    private TVBoxConfig parseActiveConfig(SourceRecord record) throws Exception {
+        String baseUrl = record.resolvedUrl.length() == 0 ? record.url : record.resolvedUrl;
+        return TVBoxConfigParser.parse(baseUrl, record.rawConfig);
+    }
+
+    /** 这台机器上真能出内容的源：排除 Spider 插件源和没有直连接口的条目。 */
+    private boolean isPlayableHere(TVBoxSite site) {
+        return ContentRepository.isPlayableSite(site);
+    }
+
+    private void showSitePicker() {
+        final SourceRecord record = repository.active();
+        if (record == null) {
+            Toast.makeText(getActivity(), "先添加一条配置", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (record.rawConfig.length() == 0) {
+            Toast.makeText(getActivity(), "这条配置还没同步，先去刷新它", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final TVBoxConfig config;
+        try {
+            config = parseActiveConfig(record);
+        } catch (Exception error) {
+            Toast.makeText(getActivity(), "配置解析失败：" + error.getMessage(), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (config.sites.isEmpty()) {
+            Toast.makeText(getActivity(), "这条配置里没有点播影源", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String preferred = repository.chosenSite(record.id);
+        if (preferred.length() == 0) preferred = repository.preferredSite(record.id);
+        // 只列本机能播的源：Spider 插件源多数在 Android 4.1 上跑不起来，没有直连接口的也排掉
+        final List<TVBoxSite> usable = new ArrayList<TVBoxSite>();
+        int hidden = 0;
+        for (TVBoxSite site : config.sites) {
+            if (isPlayableHere(site)) usable.add(site);
+            else hidden++;
+        }
+        if (usable.isEmpty()) {
+            Toast.makeText(getActivity(), "这条配置里没有本机可播放的影源（" + hidden + " 个 Spider/插件源已过滤）", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String[] labels = new String[usable.size()];
+        int checked = -1;
+        for (int i = 0; i < usable.size(); i++) {
+            TVBoxSite site = usable.get(i);
+            String label = site.name.length() == 0 ? site.key : site.name;
+            if (!site.searchable) label = label + "（不可搜索）";
+            if (preferred.equals(site.key)) {
+                checked = i;
+                label = "✓ " + label;
+            }
+            labels[i] = label;
+        }
+        String title = record.name + " · 可播影源 " + usable.size() + " 个";
+        if (hidden > 0) title = title + "（已滤除 " + hidden + " 个不支持）";
+        final String dialogTitle = title;
+        android.util.Log.i("ShijieTV", "影源列表打开：" + dialogTitle + "，当前 " + preferred);
+        new AlertDialog.Builder(getActivity())
+                .setTitle(dialogTitle)
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        TVBoxSite site = usable.get(which);
+                        ContentRepository.get(getActivity()).selectHomeSite(record.id, site.key);
+                        android.util.Log.i("ShijieTV", "影源已切换：" + (site.name.length() == 0 ? site.key : site.name) + " key=" + site.key);
+                        dialog.dismiss();
+                        refreshSourceSummary();
+                        Toast.makeText(getActivity(), "已切到影源：" + (site.name.length() == 0 ? site.key : site.name), Toast.LENGTH_SHORT).show();
+                        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).showHome();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void refreshSourceSummaryIfChanged() {
         if (!isUiReady()) return;
         SourceRecord active = repository.active();
@@ -879,6 +1022,11 @@ public class SettingsFragment extends Fragment {
                 .append(repository.lastAutoRefreshSucceeded()).append('|')
                 .append(repository.lastAutoRefreshTotal());
         if (record == null) return value.toString();
+        value.append('|').append(repository.chosenSite(record.id))
+                .append('|').append(repository.preferredSite(record.id));
+        if (getActivity() != null) {
+            value.append('|').append(ContentRepository.get(getActivity()).effectiveHomeSite(record.id));
+        }
         return value.append('|').append(record.id)
                 .append('|').append(record.name)
                 .append('|').append(record.url)

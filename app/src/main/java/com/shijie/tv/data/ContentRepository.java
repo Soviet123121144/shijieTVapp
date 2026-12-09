@@ -8,9 +8,11 @@ import android.util.Log;
 
 import com.shijie.tv.model.Category;
 import com.shijie.tv.model.CategoryFilter;
+import com.shijie.tv.model.Episode;
 import com.shijie.tv.model.LiveChannel;
 import com.shijie.tv.model.LiveGroup;
 import com.shijie.tv.model.MediaEntry;
+import com.shijie.tv.model.PlayLine;
 import com.shijie.tv.model.PlayResult;
 import com.shijie.tv.model.TVBoxConfig;
 import com.shijie.tv.model.TVBoxSite;
@@ -53,7 +55,13 @@ public class ContentRepository {
     private static final int MAX_CACHED_PAGES = 24;
     private static final int PLAYLIST_VOD_PAGE_SIZE = 48;
     private static final int MAX_CACHED_VOD_PLAYLISTS = 4;
-    private static final int MAX_AUTOMATIC_SOURCE_SITES = 6;
+    private static final int MAX_AUTOMATIC_SOURCE_SITES = 10;
+    /** 实测速度至少是码率的 1.3 倍才不容易卡；低于这个值就继续找别的站。 */
+    private static final int AUTOMATIC_MIN_HEADROOM = 130;
+    /** 已知播放地址是网盘/解析标识（非 http 流）的站点，本轮进程内记住，下次直接换源。 */
+    private static final Set<String> panSiteKeys = Collections.synchronizedSet(new HashSet<String>());
+    /** 记住每个配置里上次换源成功的站点，下次优先试它，避免每次都从头试到一片死站。 */
+    private static final Map<String, String> autoSwitchSiteKeys = Collections.synchronizedMap(new HashMap<String, String>());
     private static final String PLAYLIST_VOD_CATEGORY_PREFIX = "playlist-vod:";
     private static final String PLAYLIST_VOD_SITE_KEY = "playlist-vod";
 
@@ -71,6 +79,8 @@ public class ContentRepository {
     private final SourceRepository sources;
     private final CategoryFilterStore filterStore;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    /** 线路体检单独一个池，免得几个候选线路排队等同一个线程。 */
+    private final ExecutorService probeExecutor = Executors.newFixedThreadPool(3);
     private ExecutorService searchExecutor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ArrayDeque<Runnable> spiderSearchQueue = new ArrayDeque<Runnable>();
@@ -82,6 +92,10 @@ public class ContentRepository {
     private long spiderPrepareGeneration;
     private String preferredHomeSourceId = "";
     private String preferredHomeSiteKey = "";
+    /** 手选影源加载失败后这段时间内先不重试它，免得每次进首页都白等一轮。 */
+    private static final long CHOSEN_SITE_RETRY_MS = 10 * 60 * 1000L;
+    private String chosenSiteFailedKey = "";
+    private long chosenSiteFailedAt;
     private final LinkedHashMap<String, CachedPage> homeCache = new LinkedHashMap<String, CachedPage>();
     private final LinkedHashMap<String, CachedPage> categoryCache = new LinkedHashMap<String, CachedPage>();
     private final LinkedHashMap<String, CachedVodPlaylist> playlistVodCache =
@@ -120,10 +134,51 @@ public class ContentRepository {
         loadHome(true, callback);
     }
 
+    /** 这台机器上真能出内容的源：排除 Spider 插件源和没有直连接口的条目。 */
+    public static boolean isPlayableSite(TVBoxSite site) {
+        if (site == null || site.type == 3) return false;
+        String api = site.api == null ? "" : site.api.trim();
+        if (api.length() == 0) return false;
+        return api.startsWith("http://") || api.startsWith("https://");
+    }
+
+    /** 用户手动选过就听用户的，否则用上次实际跑通的站点。 */
+    private String resolvePreferredSite(String sourceId) {
+        String chosen = sources.chosenSite(sourceId);
+        if (chosen.length() > 0) {
+            boolean recentFailure = chosen.equals(chosenSiteFailedKey)
+                    && System.currentTimeMillis() - chosenSiteFailedAt < CHOSEN_SITE_RETRY_MS;
+            if (!recentFailure) return chosen;
+        }
+        return sources.preferredSite(sourceId);
+    }
+
+    /** 首页这次实际会用的影源（用于设置页提示手选影源是否可用）。 */
+    public String effectiveHomeSite(String sourceId) {
+        return resolvePreferredSite(sourceId);
+    }
+
+    /** 手动切换影源：记住选择并让首页按新影源重新加载。 */
+    public void selectHomeSite(String sourceId, String siteKey) {
+        sources.setChosenSite(sourceId, siteKey);
+        sources.setPreferredSite(sourceId, siteKey);
+        clearMemoryCache();
+        preferredHomeSourceId = sourceId == null ? "" : sourceId;
+        preferredHomeSiteKey = siteKey == null ? "" : siteKey;
+    }
+
     private void loadHome(boolean forceRefresh, final Callback<TVBoxContentParser.Page> callback) {
         try {
             final TVBoxConfig config = requireConfig();
             final String cacheKey = homeCacheKey(config);
+            // 优先用这条配置上次选中的影源，没选过再走自动挑选
+            preferredHomeSourceId = config.sourceId;
+            // 手选过插件源（本机跑不起来）就作废，按自动挑源走
+            String chosenSite = sources.chosenSite(config.sourceId);
+            if (chosenSite.length() > 0 && !isPlayableSite(config.findSite(chosenSite))) {
+                sources.setChosenSite(config.sourceId, "");
+            }
+            preferredHomeSiteKey = resolvePreferredSite(config.sourceId);
             if (forceRefresh) invalidateContentCache(cacheKey);
             CachedPage cached = homeCache.get(cacheKey);
             if (!forceRefresh && isFresh(cached)) {
@@ -219,6 +274,7 @@ public class ContentRepository {
         appendPlaylistVodCategories(config, page);
         preferredHomeSourceId = config.sourceId;
         preferredHomeSiteKey = site.key;
+        sources.setPreferredSite(config.sourceId, site.key);
         sources.markRuntimeState(config, "内容可用");
         callback.onSuccess(page);
         prefetchFirstCategory(site, page);
@@ -299,6 +355,11 @@ public class ContentRepository {
     private void tryNextHome(TVBoxConfig config, List<TVBoxSite> candidates, int index, TVBoxSite site,
                              Exception previous, Exception error, Callback<TVBoxContentParser.Page> callback) {
         Log.w("ShijieTV", "跳过不可用首页站点 " + site.name + "：" + error.getMessage());
+        if (site.key != null && site.key.equals(sources.chosenSite(config.sourceId))) {
+            // 手选影源挂了：先临时换用其他站点，免得每次进首页都白等一轮
+            chosenSiteFailedKey = site.key;
+            chosenSiteFailedAt = System.currentTimeMillis();
+        }
         Exception retained = SpiderEngine.isLegacyCompatibilityError(previous) ? previous : error;
         loadHomeCandidate(config, candidates, index + 1, retained, callback);
     }
@@ -1231,6 +1292,14 @@ public class ContentRepository {
         try {
             final TVBoxConfig config = requireConfig(entry);
             final TVBoxSite site = requireSite(config, entry.siteKey, entry.sourceId.length() > 0);
+            if (allowAutomaticSource && panSiteKeys.contains(siteKeySignature(entry.sourceId, entry.siteKey))) {
+                Log.i("ShijieTV", "已知网盘影源跳过：" + site.name + "，直接换源");
+                loadAutomaticSourceDetail(entry, null, new Callback<MediaEntry>() {
+                    public void onSuccess(MediaEntry value) { callback.onSuccess(value); }
+                    public void onError(Exception error) { loadDetail(entry, false, callback); }
+                });
+                return;
+            }
             String url = cmsUrl(site.api, "ac=" + cmsAction(site) + "&ids=" + encode(entry.id));
             requestSite(config, site, new SpiderRequest() {
                 public String run(SpiderEngine engine) throws Exception { return engine.detail(site, entry.id); }
@@ -1240,7 +1309,7 @@ public class ContentRepository {
                     try {
                         MediaEntry detail = stampSource(TVBoxContentParser.parseDetail(value, site.key, site.name), config);
                         detail.legacySource = entry.legacySource;
-                        if (!allowAutomaticSource || hasPlayableEpisodes(detail)) {
+                        if (!allowAutomaticSource || detailPlayableHere(detail)) {
                             callback.onSuccess(detail);
                         } else {
                             loadAutomaticSourceDetail(entry, detail, callback);
@@ -1273,95 +1342,169 @@ public class ContentRepository {
 
     private void loadAutomaticSourceDetail(final MediaEntry original, final MediaEntry fallback,
                                            final Callback<MediaEntry> callback) {
+        loadAutomaticSourceDetail(original, fallback, AUTOMATIC_MIN_HEADROOM, true, callback);
+    }
+
+    private void loadAutomaticSourceDetail(final MediaEntry original, final MediaEntry fallback,
+                                           int requiredHeadroom, boolean allowSlowFallback,
+                                           final Callback<MediaEntry> callback) {
         if (original.name == null || original.name.trim().length() == 0) {
             if (fallback != null) callback.onSuccess(fallback);
             else callback.onError(new IllegalStateException("影片名称为空，无法自动获取片源"));
             return;
         }
-        searchAutomaticSources(original, new Callback<TVBoxContentParser.Page>() {
-            public void onSuccess(TVBoxContentParser.Page page) {
-                List<MediaEntry> candidates = new ArrayList<MediaEntry>();
-                Set<String> seen = new HashSet<String>();
-                if (page != null) {
-                    for (MediaEntry candidate : page.items) {
-                        if (candidate == null || !isAutomaticSourceMatch(original, candidate)) continue;
-                        if (sameMediaSource(original, candidate)) continue;
-                        String key = candidate.sourceId + "\n" + candidate.siteKey + "\n" + candidate.id;
-                        if (seen.add(key)) candidates.add(candidate);
-                    }
-                }
-                loadAutomaticCandidate(original, fallback, candidates, 0, callback);
-            }
-
-            public void onError(Exception error) {
-                if (fallback != null) callback.onSuccess(fallback);
-                else callback.onError(error);
-            }
-        });
-    }
-
-    private void searchAutomaticSources(final MediaEntry original,
-                                        final Callback<TVBoxContentParser.Page> callback) {
         try {
             final TVBoxConfig config = requireConfig(original);
-            List<TVBoxSite> sites = searchCandidates(config, "");
-            if (sites.size() > MAX_AUTOMATIC_SOURCE_SITES) {
-                sites = new ArrayList<TVBoxSite>(sites.subList(0, MAX_AUTOMATIC_SOURCE_SITES));
+            List<TVBoxSite> ordered = new ArrayList<TVBoxSite>();
+            TVBoxSite remembered = null;
+            String rememberedKey = autoSwitchSiteKeys.get(original.sourceId);
+            if (rememberedKey == null || rememberedKey.length() == 0) {
+                rememberedKey = sources.autoSwitchSite(original.sourceId);
             }
-            if (sites.isEmpty()) {
-                callback.onError(new IllegalStateException("没有可用于自动获取片源的站点"));
+            for (TVBoxSite site : searchCandidates(config, "")) {
+                if (site == null || site.key.equals(original.siteKey)) continue;
+                if (panSiteKeys.contains(siteKeySignature(original.sourceId, site.key))) continue;
+                if (rememberedKey != null && site.key.equals(rememberedKey)) { remembered = site; continue; }
+                ordered.add(site);
+                if (ordered.size() >= MAX_AUTOMATIC_SOURCE_SITES) break;
+            }
+            if (remembered != null) ordered.add(0, remembered);
+            if (ordered.isEmpty()) {
+                if (fallback != null) callback.onSuccess(fallback);
+                else callback.onError(new IllegalStateException("没有可用于自动获取片源的站点"));
                 return;
             }
-            searchAutomaticSite(config, sites, original.name, 0,
-                    new TVBoxContentParser.Page(), callback);
+            loadAutomaticFromSites(config, original, fallback, ordered,
+                    requiredHeadroom, allowSlowFallback, callback);
         } catch (Exception error) {
-            callback.onError(error);
-        }
-    }
-
-    private void searchAutomaticSite(final TVBoxConfig config, final List<TVBoxSite> sites,
-                                     final String keyword, final int index,
-                                     final TVBoxContentParser.Page collected,
-                                     final Callback<TVBoxContentParser.Page> callback) {
-        if (index >= sites.size()) {
-            callback.onSuccess(collected);
-            return;
-        }
-        final TVBoxSite site = sites.get(index);
-        searchSite(config, site, keyword, new SearchSession(), new Callback<TVBoxContentParser.Page>() {
-            public void onSuccess(TVBoxContentParser.Page page) {
-                if (page != null) collected.items.addAll(page.items);
-                searchAutomaticSite(config, sites, keyword, index + 1, collected, callback);
-            }
-
-            public void onError(Exception error) {
-                searchAutomaticSite(config, sites, keyword, index + 1, collected, callback);
-            }
-        });
-    }
-
-    private void loadAutomaticCandidate(final MediaEntry original, final MediaEntry fallback,
-                                        final List<MediaEntry> candidates, final int index,
-                                        final Callback<MediaEntry> callback) {
-        if (index >= candidates.size()) {
             if (fallback != null) callback.onSuccess(fallback);
-            else callback.onError(new IllegalStateException("未找到可用播放片源"));
-            return;
+            else callback.onError(error);
         }
-        final MediaEntry candidate = candidates.get(index);
-        loadDetail(candidate, false, new Callback<MediaEntry>() {
-            public void onSuccess(MediaEntry detail) {
-                if (hasPlayableEpisodes(detail)) {
-                    callback.onSuccess(detail);
-                } else {
-                    loadAutomaticCandidate(original, fallback, candidates, index + 1, callback);
-                }
-            }
+    }
 
-            public void onError(Exception error) {
-                loadAutomaticCandidate(original, fallback, candidates, index + 1, callback);
+    /**
+     * 换源时同时试几个站点（默认 4 个）：搜到同名片 → 取详情 → 地址能直连就立刻用。
+     * 谁先成功用谁，其余结果丢弃，避免一串死站/超时把用户晾在那里。
+     */
+    private void loadAutomaticFromSites(final TVBoxConfig config, final MediaEntry original,
+                                        final MediaEntry fallback, final List<TVBoxSite> sites,
+                                        final int requiredHeadroom, final boolean allowSlowFallback,
+                                        final Callback<MediaEntry> callback) {
+        final int parallel = Math.min(4, sites.size());
+        final java.util.concurrent.atomic.AtomicInteger cursor = new java.util.concurrent.atomic.AtomicInteger(0);
+        final java.util.concurrent.atomic.AtomicInteger running = new java.util.concurrent.atomic.AtomicInteger(0);
+        final java.util.concurrent.atomic.AtomicBoolean settled = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final Runnable[] pump = new Runnable[1];
+        // 医生比谁家"喂得动"：速度够快的立刻用；都不够快就留最快的兜底，不至于全盘落空。
+        final MediaEntry[] bestDetail = new MediaEntry[]{null};
+        final int[] bestScore = new int[]{0};
+
+        final Runnable finishAll = new Runnable() {
+            public void run() {
+                if (!settled.compareAndSet(false, true)) return;
+                if (bestDetail[0] != null && (allowSlowFallback || bestScore[0] >= requiredHeadroom)) {
+                    Log.i("ShijieTV", "换源改用余量最好的线路：" + bestDetail[0].siteName
+                            + "（余量 " + bestScore[0] + "%）");
+                    rememberAutoSwitch(original, bestDetail[0]);
+                    callback.onSuccess(bestDetail[0]);
+                    return;
+                }
+                if (allowSlowFallback && fallback != null) callback.onSuccess(fallback);
+                else callback.onError(new IllegalStateException("没有带宽更宽松的片源，保持当前线路"));
             }
-        });
+        };
+
+        pump[0] = new Runnable() {
+            public void run() {
+                while (!settled.get() && running.get() < parallel && cursor.get() < sites.size()) {
+                    final TVBoxSite site = sites.get(cursor.getAndIncrement());
+                    running.incrementAndGet();
+                    searchSite(config, site, original.name, new SearchSession(), new Callback<TVBoxContentParser.Page>() {
+                        public void onSuccess(TVBoxContentParser.Page page) {
+                            final MediaEntry candidate = firstAutomaticCandidate(original, page);
+                            Log.i("ShijieTV", "自动换源试站：" + site.name + " 结果 "
+                                    + (page == null ? 0 : page.items.size()) + " 条，命中 "
+                                    + (candidate == null ? "无" : candidate.name));
+                            if (candidate == null) { running.decrementAndGet(); pump[0].run(); return; }
+                            loadDetail(candidate, false, new Callback<MediaEntry>() {
+                                public void onSuccess(final MediaEntry detail) {
+                                    if (!detailPlayableHere(detail)) {
+                                        running.decrementAndGet();
+                                        pump[0].run();
+                                        return;
+                                    }
+                                    String probe = probeUrlOf(detail);
+                                    if (probe == null) { acceptDetail(detail, settled, original, callback); return; }
+                                    Log.i("ShijieTV", "换源体检：" + detail.siteName);
+                                    probeStream(probe, new Callback<Integer>() {
+                                        public void onSuccess(Integer score) {
+                                            int headroom = score == null ? 0 : score.intValue();
+                                            if (headroom >= requiredHeadroom) {
+                                                acceptDetail(detail, settled, original, callback);
+                                                return;
+                                            }
+                                            if (headroom > bestScore[0]) {
+                                                bestScore[0] = headroom;
+                                                bestDetail[0] = detail;
+                                            }
+                                            if (headroom > 0) {
+                                                Log.i("ShijieTV", "换源暂存（余量 " + headroom + "%）：" + detail.siteName);
+                                            } else {
+                                                Log.w("ShijieTV", "换源跳过（分段不可用）：" + detail.siteName);
+                                            }
+                                            running.decrementAndGet();
+                                            pump[0].run();
+                                        }
+
+                                        public void onError(Exception error) {
+                                            running.decrementAndGet();
+                                            pump[0].run();
+                                        }
+                                    });
+                                }
+
+                                public void onError(Exception error) { running.decrementAndGet(); pump[0].run(); }
+                            });
+                        }
+
+                        public void onError(Exception error) {
+                            Log.w("ShijieTV", "自动换源试站：" + site.name + " 搜索失败 " + error.getMessage());
+                            running.decrementAndGet();
+                            pump[0].run();
+                        }
+                    });
+                }
+                if (!settled.get() && cursor.get() >= sites.size() && running.get() == 0) finishAll.run();
+            }
+        };
+        pump[0].run();
+    }
+
+    private void acceptDetail(MediaEntry detail,
+                              java.util.concurrent.atomic.AtomicBoolean settled,
+                              MediaEntry original,
+                              Callback<MediaEntry> callback) {
+        if (!settled.compareAndSet(false, true)) return;
+        Log.i("ShijieTV", "自动换源成功：" + detail.siteName);
+        rememberAutoSwitch(original, detail);
+        callback.onSuccess(detail);
+    }
+
+    private void rememberAutoSwitch(MediaEntry original, MediaEntry detail) {
+        if (original == null || detail == null) return;
+        if (original.sourceId == null || detail.siteKey == null) return;
+        autoSwitchSiteKeys.put(original.sourceId, detail.siteKey);
+        try { sources.setAutoSwitchSite(original.sourceId, detail.siteKey); } catch (Exception ignored) { }
+    }
+
+    private static MediaEntry firstAutomaticCandidate(MediaEntry original, TVBoxContentParser.Page page) {
+        if (page == null) return null;
+        for (MediaEntry candidate : page.items) {
+            if (candidate == null || !isAutomaticSourceMatch(original, candidate)) continue;
+            if (sameMediaSource(original, candidate)) continue;
+            return candidate;
+        }
+        return null;
     }
 
     private static boolean sameMediaSource(MediaEntry first, MediaEntry second) {
@@ -1392,6 +1535,257 @@ public class ContentRepository {
         return result.toString();
     }
 
+    /** 播放地址可能是相对路径，按站点接口地址补全，否则 ExoPlayer 只会报 unknown-host。 */
+    static String absolutizeUrl(String url, String base) {
+        if (url == null) return "";
+        String value = url.trim();
+        if (value.length() == 0) return value;
+        if (value.startsWith("http://") || value.startsWith("https://")
+                || value.startsWith("rtmp://") || value.startsWith("rtsp://")
+                || value.startsWith("data:") || value.startsWith("file:")) return value;
+        if (value.startsWith("//")) return "https:" + value;
+        if (base == null || base.length() == 0) return value;
+        try {
+            return new java.net.URI(base).resolve(value).toString();
+        } catch (Exception error) {
+            return value;
+        }
+    }
+
+    /**
+     * 换源前的“体检”：拉一遍播放列表，算出这条线路需要多少码率，再真下第一个分段量实际速度，
+     * 返回“带宽余量”（百分比：120 表示实测速度是需要的 1.2 倍；0 表示不可用）。
+     * 这样能挡掉两类坑：分段其实是几百字节 HTML 报错页的假线路，以及速度根本喂不满的慢线路——
+     * 否则换了源照样一直缓冲。
+     * 注意：很多线路是 AES-128 加密的，分段字节是密文，不能靠首字节判断，只能挡 HTML。
+     */
+    void probeStream(final String url, final Callback<Integer> callback) {
+        probeExecutor.execute(new Runnable() {
+            public void run() {
+                int score = 0;
+                try {
+                    score = probeStreamBlocking(url);
+                } catch (Throwable error) {
+                    Log.w("ShijieTV", "线路体检失败 " + url + " : " + error.getMessage());
+                }
+                final int result = score;
+                main.post(new Runnable() {
+                    public void run() { callback.onSuccess(result); }
+                });
+            }
+        });
+    }
+
+    private int probeStreamBlocking(String url) throws Exception {
+        if (!isDirectStreamUrl(url)) return 0;
+        String lower = url.toLowerCase(java.util.Locale.US);
+        long start = System.currentTimeMillis();
+        if (!lower.contains(".m3u8")) {
+            // 直链视频拿不到码率，只能确认能下，按“够用”处理。
+            byte[] head = readBytes(url, 512 * 1024, 0, 8000);
+            if (head == null || head.length < 4096) return 0;
+            return AUTOMATIC_MIN_HEADROOM;
+        }
+        byte[] playlistBytes = readBytes(url, 512 * 1024, 0, 8000);
+        if (playlistBytes == null || playlistBytes.length == 0) return 0;
+        String playlist = new String(playlistBytes, "UTF-8");
+        if (!playlist.contains("#EXTM3U")) return 0;
+        java.util.List<String> segments = new java.util.ArrayList<String>();
+        java.util.List<Double> durations = new java.util.ArrayList<Double>();
+        double pendingDuration = 0;
+        for (String raw : playlist.split("\n")) {
+            String line = raw.trim();
+            if (line.length() == 0) continue;
+            if (line.startsWith("#EXTINF:")) {
+                try {
+                    String value = line.substring(8);
+                    int comma = value.indexOf(',');
+                    if (comma > 0) value = value.substring(0, comma);
+                    pendingDuration = Double.parseDouble(value.trim());
+                } catch (Exception ignored) { }
+                continue;
+            }
+            if (line.startsWith("#")) continue;
+            segments.add(line);
+            durations.add(pendingDuration > 0 ? pendingDuration : 4d);
+            pendingDuration = 0;
+        }
+        if (segments.isEmpty()) {
+            // 主播放列表：多码率清单，播放器自己会挑，按“够用”处理。
+            return playlist.contains("#EXT-X-STREAM-INF") ? AUTOMATIC_MIN_HEADROOM : 0;
+        }
+        // 先估算这条线路需要多少码率（用小范围请求拿分段真实体积，几乎不耗流量）。
+        long needBits = 0;
+        double needSeconds = 0;
+        int sampled = Math.min(3, segments.size());
+        for (int i = 0; i < sampled; i++) {
+            long size = contentLength(absolutizeUrl(segments.get(i), url), 6000);
+            if (size > 0) {
+                needBits += size * 8;
+                needSeconds += durations.get(i);
+            }
+        }
+        long needKbps = needSeconds > 0 ? (long) (needBits / needSeconds / 1000) : 0;
+        String segment = absolutizeUrl(segments.get(0), url);
+        long segStart = System.currentTimeMillis();
+        byte[] head = readBytes(segment, 3 * 1024 * 1024, 0, 15000);
+        long elapsed = Math.max(1, System.currentTimeMillis() - segStart);
+        if (head == null || head.length < 8 * 1024) {
+            Log.w("ShijieTV", "线路体检不过：分段只有 " + (head == null ? 0 : head.length) + " 字节 " + url);
+            return 0;
+        }
+        if (looksLikeHtml(head)) {
+            Log.w("ShijieTV", "线路体检不过：分段是网页不是视频 " + url);
+            return 0;
+        }
+        long speedKbps = head.length / 1024 * 1000 / elapsed * 8;
+        int headroom = needKbps > 0 ? (int) (speedKbps * 100 / needKbps) : AUTOMATIC_MIN_HEADROOM;
+        Log.i("ShijieTV", "线路体检：下载 " + (head.length / 1024) + "KB/" + elapsed + "ms ≈ " + speedKbps
+                + "kbps，需要 " + needKbps + "kbps，余量 " + headroom + "% " + url);
+        return headroom;
+    }
+
+    /** 用 Range 请求只读响应头，拿到分段真实大小，用来算码率，几乎不耗流量。 */
+    private static long contentLength(String url, int timeoutMs) {
+        java.net.HttpURLConnection connection = null;
+        try {
+            connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "ShijieTV/probe");
+            connection.setRequestProperty("Range", "bytes=0-1");
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 400) return 0;
+            String range = connection.getHeaderField("Content-Range");
+            if (range != null) {
+                int slash = range.lastIndexOf('/');
+                if (slash > 0) {
+                    try { return Long.parseLong(range.substring(slash + 1).trim()); } catch (Exception ignored) { }
+                }
+            }
+            long length = connection.getContentLength();
+            return length > 0 ? length : 0;
+        } catch (Exception error) {
+            return 0;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private static boolean looksLikeHtml(byte[] data) {
+        int limit = Math.min(data.length, 512);
+        StringBuilder head = new StringBuilder(limit);
+        for (int i = 0; i < limit; i++) {
+            int c = data[i] & 0xFF;
+            if (c == 0) return false;
+            head.append((char) c);
+        }
+        String text = head.toString().toLowerCase(java.util.Locale.US).trim();
+        return text.startsWith("<") || text.contains("<!doctype") || text.contains("<html");
+    }
+
+    private static byte[] readBytes(String url, int maxBytes, int offset, int timeoutMs) {
+        java.net.HttpURLConnection connection = null;
+        try {
+            connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "ShijieTV/probe");
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 400) return null;
+            java.io.InputStream input = connection.getInputStream();
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream(16384);
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                int room = maxBytes - output.size();
+                if (room <= 0) break;
+                output.write(buffer, 0, Math.min(read, room));
+            }
+            input.close();
+            return output.toByteArray();
+        } catch (Exception error) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** 播放卡顿时的换源入口：先量当前线路余量，只换到明显更宽松的站，找不到就老实保持不动。 */
+    public void findFasterAlternative(final MediaEntry entry, final String currentUrl,
+                                      final Callback<MediaEntry> callback) {
+        if (entry == null) { callback.onError(new IllegalStateException("没有正在播放的内容")); return; }
+        probeStream(currentUrl, new Callback<Integer>() {
+            public void onSuccess(Integer value) {
+                int current = value == null ? 0 : value.intValue();
+                int required = current <= 0 ? AUTOMATIC_MIN_HEADROOM : Math.min(600, current + 40);
+                Log.i("ShijieTV", "当前线路余量 " + current + "%，换源门槛 " + required + "%");
+                loadAutomaticSourceDetail(entry, null, required, false, callback);
+            }
+
+            public void onError(Exception error) { callback.onError(error); }
+        });
+    }
+
+    /** 取详情里首选线路的首集地址，用于换源前体检。 */
+    private static String probeUrlOf(MediaEntry detail) {
+        List<PlayLine> lines = TVBoxContentParser.parseLines(detail);
+        PlayLine line = TVBoxContentParser.preferredLine(lines);
+        if (line == null || line.episodes.isEmpty()) return null;
+        String id = line.episodes.get(0).id;
+        if (!isDirectStreamUrl(id)) return null;
+        return id;
+    }
+
+    /** 能否直接交给播放器：网盘/解析类标识（如 PAN1-xxx）不是流地址，硬塞进去只会 unknown-host。 */
+    static boolean isDirectStreamUrl(String url) {
+        if (url == null) return false;
+        String value = url.trim().toLowerCase(java.util.Locale.US);
+        return value.startsWith("http://") || value.startsWith("https://")
+                || value.startsWith("rtmp://") || value.startsWith("rtsp://")
+                || value.startsWith("data:");
+    }
+
+    /**
+     * 详情是否真的能播：
+     * 直连 CMS 站点（type!=3）如果整条线路的“地址”都不是 http 流（典型是 PAN1- 这类网盘标识），
+     * 说明它需要网盘/专用解析，交给 ExoPlayer 必然 Source error，此时应判定为不可播并自动换源。
+     */
+    private boolean detailPlayableHere(MediaEntry detail) {
+        if (!hasPlayableEpisodes(detail)) return false;
+        TVBoxSite site = null;
+        try {
+            TVBoxConfig config = requireConfig(detail);
+            site = requireSite(config, detail.siteKey, detail.sourceId.length() > 0);
+        } catch (Exception ignored) {
+            return true;
+        }
+        if (!isDirectCms(site)) return true;
+        for (PlayLine line : TVBoxContentParser.parseLines(detail)) {
+            if (line == null) continue;
+            for (Episode episode : line.episodes) {
+                if (episode != null && isDirectStreamUrl(episode.id)) return true;
+            }
+        }
+        panSiteKeys.add(siteKeySignature(detail.sourceId, detail.siteKey));
+        Log.i("ShijieTV", "详情不可直连播放：" + detail.siteName + " flag=" + detail.playFrom
+                + " 首集=" + firstEpisodeId(detail) + "，自动换源");
+        return false;
+    }
+
+    private static String siteKeySignature(String sourceId, String siteKey) {
+        return (sourceId == null ? "" : sourceId) + "|" + (siteKey == null ? "" : siteKey);
+    }
+
+    private static String firstEpisodeId(MediaEntry entry) {
+        List<PlayLine> lines = TVBoxContentParser.parseLines(entry);
+        if (lines.isEmpty() || lines.get(0).episodes.isEmpty()) return "";
+        String id = lines.get(0).episodes.get(0).id;
+        return id == null ? "" : (id.length() > 60 ? id.substring(0, 60) + "…" : id);
+    }
+
     public void resolvePlayer(final MediaEntry entry, final String flag, final String episodeId, final Callback<PlayResult> callback) {
         try {
             if (PLAYLIST_VOD_SITE_KEY.equals(entry.siteKey)) {
@@ -1416,8 +1810,13 @@ public class ContentRepository {
                 return;
             }
             if (site.type != 3 && !site.api.startsWith("csp_")) {
+                if (!isDirectStreamUrl(episodeId)) {
+                    Log.e("ShijieTV", "非直连播放地址：" + episodeId);
+                    callback.onError(new IllegalStateException("该影源是网盘/解析链接，本机无法直接播放"));
+                    return;
+                }
                 PlayResult direct = new PlayResult();
-                direct.url = episodeId;
+                direct.url = absolutizeUrl(episodeId, site.api);
                 callback.onSuccess(direct);
                 return;
             }

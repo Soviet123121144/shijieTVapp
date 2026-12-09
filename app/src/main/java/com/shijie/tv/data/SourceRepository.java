@@ -49,6 +49,9 @@ public class SourceRepository {
     private static final String KEY_MANIFEST_APPLIED_AT = "manifestAppliedAt";
     private static final String KEY_MANIFEST_VERSION = "manifestVersion";
     private static final String KEY_MANIFEST_URLS = "manifestUrls";
+    private static final String KEY_SITE_PREFS = "sitePreferred";
+    private static final String KEY_SITE_CHOSEN = "siteChosen";
+    private static final String KEY_AUTO_SWITCH = "autoSwitchSite";
     private static final String KEY_MANIFEST_COUNT = "manifestCount";
     private static final String[][] DEFAULT_SOURCES = new String[][]{
             {"VBox 自用", "https://clun.top/box.json"},
@@ -1157,6 +1160,62 @@ public class SourceRepository {
     public boolean manifestDue(long now) {
         long appliedAt = manifestAppliedAt();
         return appliedAt <= 0L || now - appliedAt >= MANIFEST_REFRESH_INTERVAL_MS;
+    }
+
+    // ------------------------------------------------------------------
+    // 影源（站点）选择：每条配置记住自己选中的站点
+    // ------------------------------------------------------------------
+
+    public String preferredSite(String sourceId) {
+        if (sourceId == null || sourceId.length() == 0) return "";
+        return readSiteMap(KEY_SITE_PREFS).optString(sourceId, "");
+    }
+
+    public void setPreferredSite(String sourceId, String siteKey) {
+        writeSiteMap(KEY_SITE_PREFS, sourceId, siteKey);
+    }
+
+    /** 上次换源成功的站点：下次遇到网盘源时优先试它，直接跳到能播的站点。 */
+    public String autoSwitchSite(String sourceId) {
+        if (sourceId == null || sourceId.length() == 0) return "";
+        return readSiteMap(KEY_AUTO_SWITCH).optString(sourceId, "");
+    }
+
+    public void setAutoSwitchSite(String sourceId, String siteKey) {
+        if (sourceId == null || sourceId.length() == 0) return;
+        writeSiteMap(KEY_AUTO_SWITCH, sourceId, siteKey);
+    }
+
+    /** 用户手动选定的影源：优先级最高，自动挑源失败也不会把它改掉。 */
+    public String chosenSite(String sourceId) {
+        if (sourceId == null || sourceId.length() == 0) return "";
+        return readSiteMap(KEY_SITE_CHOSEN).optString(sourceId, "");
+    }
+
+    public void setChosenSite(String sourceId, String siteKey) {
+        writeSiteMap(KEY_SITE_CHOSEN, sourceId, siteKey);
+    }
+
+    private void writeSiteMap(String key, String sourceId, String siteKey) {
+        if (sourceId == null || sourceId.length() == 0) return;
+        JSONObject map = readSiteMap(key);
+        try {
+            if (siteKey == null || siteKey.length() == 0) map.remove(sourceId);
+            else map.put(sourceId, siteKey);
+        } catch (Exception ignored) {
+            return;
+        }
+        preferences.edit().putString(key, map.toString()).apply();
+    }
+
+    private JSONObject readSiteMap(String key) {
+        String raw = preferences.getString(key, "");
+        if (raw == null || raw.trim().length() == 0) return new JSONObject();
+        try {
+            return new JSONObject(raw);
+        } catch (Exception error) {
+            return new JSONObject();
+        }
     }
 
     public synchronized ManifestApplyResult applyManifest(SourceManifest.Model model) {

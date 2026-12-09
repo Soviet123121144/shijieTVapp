@@ -336,6 +336,17 @@ public class ContentRepositoryTest {
         assertEquals("", ContentRepository.playlistMirrorUrl("https://clun.top/lib/mdsp.m3u"));
     }
 
+    @Test
+    public void panLinksAreNotDirectStreamUrls() {
+        assertTrue(ContentRepository.isDirectStreamUrl("https://cdn.example.com/a/index.m3u8"));
+        assertTrue(ContentRepository.isDirectStreamUrl("http://1.2.3.4/live/1.mp4"));
+        assertTrue(ContentRepository.isDirectStreamUrl("rtsp://1.2.3.4/1"));
+        assertTrue(!ContentRepository.isDirectStreamUrl("PAN1-LquQW8PmKXbz-BYJiGbf2"));
+        assertTrue(!ContentRepository.isDirectStreamUrl("迅雷-abcdef"));
+        assertTrue(!ContentRepository.isDirectStreamUrl(""));
+        assertTrue(!ContentRepository.isDirectStreamUrl(null));
+    }
+
     private static TVBoxSite site(String key, String api, int type) {
         TVBoxSite site = new TVBoxSite();
         site.key = key;

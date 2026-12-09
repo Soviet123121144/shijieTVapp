@@ -40,6 +40,8 @@ import com.shijie.tv.data.PlaybackPreferences;
 import com.shijie.tv.model.MediaEntry;
 import com.shijie.tv.model.Episode;
 import com.shijie.tv.model.PlayResult;
+import com.shijie.tv.model.PlayLine;
+import com.shijie.tv.tvbox.TVBoxContentParser;
 import com.shijie.tv.data.ContentRepository;
 import com.shijie.tv.pairing.CastController;
 
@@ -104,15 +106,47 @@ public class PlayerActivity extends Activity {
     };
     private static final long SEEK_INCREMENT_MS = 5000L;
     private static final long PROGRESS_SAVE_INTERVAL_MS = 5000L;
-    private static final int VOD_MIN_BUFFER_MS = 15000;
-    private static final int VOD_MAX_BUFFER_MS = 50000;
-    private static final int VOD_BUFFER_FOR_PLAYBACK_MS = 2500;
-    private static final int VOD_BUFFER_FOR_REBUFFER_MS = 5000;
+    private static final int VOD_MIN_BUFFER_MS = 25000;
+    private static final int VOD_MAX_BUFFER_MS = 90000;
+    private static final int VOD_BUFFER_FOR_PLAYBACK_MS = 3000;
+    private static final int VOD_BUFFER_FOR_REBUFFER_MS = 8000;
     private static final int LIVE_MIN_BUFFER_MS = 3000;
     private static final int LIVE_MAX_BUFFER_MS = 12000;
     private static final int LIVE_BUFFER_FOR_PLAYBACK_MS = 1500;
     private static final int LIVE_BUFFER_FOR_REBUFFER_MS = 3000;
     private static final ExecutorService PLAYBACK_WRITER = Executors.newSingleThreadExecutor();
+    private long droppedFramesTotal;
+    private long stallCount;
+    private int autoSwitchCount;
+    private boolean autoSwitching;
+    private long lastAutoSwitchAt;
+    private com.google.android.exoplayer2.upstream.BandwidthMeter bandwidthMeter;
+    private final Runnable statsTicker = new Runnable() {
+        public void run() {
+            if (player == null) return;
+            logPlaybackStats();
+            handler.postDelayed(this, 5000L);
+        }
+    };
+
+    private void logPlaybackStats() {
+        if (player == null) return;
+        com.google.android.exoplayer2.Format video = player.getVideoFormat();
+        String videoInfo = video == null ? "-"
+                : video.width + "x" + video.height + " " + (video.bitrate / 1000) + "kbps " + video.codecs;
+        com.google.android.exoplayer2.Format audio = player.getAudioFormat();
+        String audioInfo = audio == null ? "-" : (audio.bitrate / 1000) + "kbps " + audio.codecs;
+        long bufferedMs = player.getTotalBufferedDuration();
+        long bandwidth = bandwidthMeter == null ? 0L : bandwidthMeter.getBitrateEstimate();
+        Log.i("ShijieTV", "Stats: state=" + player.getPlaybackState()
+                + " pos=" + (Math.max(0L, player.getCurrentPosition()) / 1000) + "s"
+                + " buffered=" + (Math.max(0L, bufferedMs) / 1000) + "s"
+                + " bw=" + (bandwidth / 1024) + "KB/s"
+                + " video=[" + videoInfo + "]"
+                + " audio=[" + audioInfo + "]"
+                + " drops=" + droppedFramesTotal
+                + " stalls=" + stallCount);
+    }
 
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -272,8 +306,10 @@ public class PlayerActivity extends Activity {
                         live ? LIVE_BUFFER_FOR_REBUFFER_MS : VOD_BUFFER_FOR_REBUFFER_MS)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build();
+        bandwidthMeter = new com.google.android.exoplayer2.upstream.DefaultBandwidthMeter.Builder(this).build();
         player = new ExoPlayer.Builder(this, renderers)
                 .setLoadControl(loadControl)
+                .setBandwidthMeter(bandwidthMeter)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSource))
                 .build();
         player.setHandleAudioBecomingNoisy(true);
@@ -296,6 +332,13 @@ public class PlayerActivity extends Activity {
             public void onPlaybackStateChanged(int state) {
                 loading.setVisibility(state == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE);
                 publishCastState();
+                if (state == Player.STATE_BUFFERING && player != null && player.getCurrentPosition() > 1500L) {
+                    stallCount++;
+                    Log.w("ShijieTV", "Stall #" + stallCount + " at "
+                            + (player.getCurrentPosition() / 1000) + "s, buffered="
+                            + (Math.max(0L, player.getTotalBufferedDuration()) / 1000) + "s");
+                    maybeSwitchForStutter();
+                }
                 if (state == Player.STATE_READY) {
                     playbackEndedHandled = false;
                     Log.i("ShijieTV", "Player ready: " + mediaHost(playResult.url));
@@ -352,6 +395,17 @@ public class PlayerActivity extends Activity {
                 publishCastState();
             }
         });
+        player.addAnalyticsListener(new com.google.android.exoplayer2.analytics.AnalyticsListener() {
+            public void onDroppedVideoFrames(com.google.android.exoplayer2.analytics.AnalyticsListener.EventTime eventTime,
+                                             int dropped, long elapsedMs) {
+                droppedFramesTotal += dropped;
+                if (dropped > 0) {
+                    Log.w("ShijieTV", "Dropped " + dropped + " frames in " + elapsedMs + "ms, total=" + droppedFramesTotal);
+                }
+            }
+        });
+        handler.removeCallbacks(statsTicker);
+        handler.postDelayed(statsTicker, 5000L);
         prepare();
     }
 
@@ -361,6 +415,7 @@ public class PlayerActivity extends Activity {
         introSkipApplied = false;
         outroSkipApplied = false;
         if (live) playerMeta.setText(media.sourceName + " · 正在连接直播");
+        Log.i("ShijieTV", "Play url: " + playResult.url + (playResult.headers.isEmpty() ? "" : " headers=" + playResult.headers.keySet()));
         MediaItem.Builder media = new MediaItem.Builder().setUri(playResult.url);
         String mimeType = forcedMimeType.length() > 0 ? forcedMimeType : inferredMimeType(playResult.url);
         if (mimeType.length() > 0) media.setMimeType(mimeType);
@@ -713,6 +768,79 @@ public class PlayerActivity extends Activity {
     static int nextEpisodeIndex(int currentIndex, int episodeCount) {
         int next = currentIndex + 1;
         return next >= 0 && next < episodeCount ? next : -1;
+    }
+
+    /**
+     * 播着播着老断（60 秒内卡两次）：多半是这条线路慢/分段有问题，
+     * 与其让用户干等，不如自己换到别的站点同名影片，并从当前进度接着播。
+     */
+    private void maybeSwitchForStutter() {
+        if (live || media == null || destroyed || autoSwitching) return;
+        if (stallCount < 2) return;
+        if (autoSwitchCount >= 2) return;
+        long now = System.currentTimeMillis();
+        if (now - lastAutoSwitchAt < 60000L && lastAutoSwitchAt > 0) return;
+        autoSwitching = true;
+        autoSwitchCount++;
+        lastAutoSwitchAt = now;
+        final long position = player == null ? retryPosition : Math.max(0L, player.getCurrentPosition());
+        Log.w("ShijieTV", "卡顿达到阈值（" + stallCount + " 次），尝试换源续播 @" + (position / 1000) + "s");
+        Toast.makeText(this, "线路太卡，正在自动换源…", Toast.LENGTH_SHORT).show();
+        ContentRepository.get(this).findFasterAlternative(media,
+                playResult == null ? "" : playResult.url,
+                new ContentRepository.Callback<MediaEntry>() {
+            public void onSuccess(final MediaEntry detail) {
+                if (destroyed || isFinishing()) { autoSwitching = false; return; }
+                if (detail == null || media.siteKey.equals(detail.siteKey)) { autoSwitching = false; return; }
+                java.util.List<PlayLine> lines = TVBoxContentParser.parseLines(detail);
+                final PlayLine line = TVBoxContentParser.preferredLine(lines);
+                if (line == null || line.episodes.isEmpty()) { autoSwitching = false; return; }
+                int index = episodeIndex < line.episodes.size() ? episodeIndex : 0;
+                final Episode episode = line.episodes.get(index);
+                final int target = index;
+                ContentRepository.get(PlayerActivity.this).resolvePlayer(detail, line.name, episode.id,
+                        new ContentRepository.Callback<PlayResult>() {
+                            public void onSuccess(PlayResult value) {
+                                if (destroyed || isFinishing()) { autoSwitching = false; return; }
+                                autoSwitching = false;
+                                Log.i("ShijieTV", "卡顿换源成功：" + detail.siteName + " → " + value.url);
+                                media = detail;
+                                flag = line.name;
+                                episodes = new ArrayList<Episode>(line.episodes);
+                                episodeIndex = target;
+                                playResult = value;
+                                forcedMimeType = "";
+                                mimeFallbackAttempt = 0;
+                                vodNetworkRetryAttempts = 0;
+                                vodRetryScheduled = false;
+                                autoSoftwareFallbackAttempted = false;
+                                stallCount = 0;
+                                droppedFramesTotal = 0;
+                                retryPosition = position;
+                                ((TextView) findViewById(R.id.player_title)).setText(media.name + " · " + episode.name);
+                                Toast.makeText(PlayerActivity.this,
+                                        "已切到 " + detail.siteName + "，从 " + format(position) + " 继续",
+                                        Toast.LENGTH_SHORT).show();
+                                if (wasStopped) pendingEpisodeInitialize = true;
+                                else initializePlayer();
+                            }
+
+                            public void onError(Exception error) {
+                                autoSwitching = false;
+                                Log.w("ShijieTV", "卡顿换源失败：" + error.getMessage());
+                                Toast.makeText(PlayerActivity.this,
+                                        "当前线路带宽不足，没有找到更顺畅的片源", Toast.LENGTH_SHORT).show();
+                            }
+                        });
+            }
+
+            public void onError(Exception error) {
+                autoSwitching = false;
+                Log.w("ShijieTV", "卡顿换源失败：" + error.getMessage());
+                Toast.makeText(PlayerActivity.this,
+                        "当前线路带宽不足，没有找到更顺畅的片源", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     public boolean onKeyDown(int keyCode, KeyEvent event) {
@@ -1076,6 +1204,7 @@ public class PlayerActivity extends Activity {
     protected void onStop() {
         wasStopped = true;
         resumeOnStart = player != null && player.getPlayWhenReady();
+        handler.removeCallbacks(statsTicker);
         handler.removeCallbacks(liveReconnect);
         handler.removeCallbacks(updateProgress);
         handler.removeCallbacks(hideControls);

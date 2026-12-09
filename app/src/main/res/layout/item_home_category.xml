@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Button xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/CategoryButton"
-    android:layout_width="150dp"
-    android:layout_height="84dp"
-    android:layout_marginRight="14dp"
+    android:layout_width="156dp"
+    android:layout_height="52dp"
+    android:layout_marginRight="12dp"
+    android:background="@drawable/bg_category_button_selector"
+    android:clickable="true"
+    android:focusable="true"
     android:gravity="center"
     android:maxLines="1"
     android:minWidth="0dp"
     android:minHeight="0dp"
     android:paddingLeft="12dp"
-    android:paddingRight="12dp" />
+    android:paddingRight="12dp"
+    android:textColor="@color/text_primary"
+    android:textSize="15sp"
+    android:textStyle="bold" />

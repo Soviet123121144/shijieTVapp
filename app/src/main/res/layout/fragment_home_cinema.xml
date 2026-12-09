@@ -5,16 +5,19 @@
     android:background="@color/bg"
     android:orientation="vertical"
     android:paddingLeft="@dimen/screen_padding"
-    android:paddingTop="24dp"
+    android:paddingTop="16dp"
     android:paddingRight="@dimen/screen_padding"
-    android:paddingBottom="20dp">
+    android:paddingBottom="12dp">
 
     <LinearLayout
+        android:id="@+id/home_top_panel"
         android:layout_width="match_parent"
-        android:layout_height="300dp"
-        android:orientation="horizontal">
+        android:layout_height="150dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
 
         <FrameLayout
+            android:id="@+id/home_featured_panel"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginRight="16dp"
@@ -44,54 +47,54 @@
                     android:layout_height="wrap_content"
                     android:text="本周精选 · 电影"
                     android:textColor="@color/accent"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/template_hero_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="6dp"
                     android:maxLines="2"
                     android:textColor="@color/text_primary"
-                    android:textSize="38sp"
+                    android:textSize="24sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/template_hero_meta"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="4dp"
                     android:textColor="@color/text_secondary"
-                    android:textSize="15sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/template_hero_description"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="6dp"
                     android:ellipsize="end"
-                    android:maxLines="3"
+                    android:maxLines="1"
                     android:textColor="@color/text_secondary"
-                    android:textSize="15sp" />
+                    android:textSize="12sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginTop="18dp"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
                     <Button
                         android:id="@+id/refresh_home"
                         style="@style/PrimaryButton"
-                        android:layout_width="144dp"
+                        android:layout_width="132dp"
                         android:layout_height="match_parent"
                         android:minWidth="0dp"
                         android:text="立即播放" />
 
                     <Button
                         style="@style/SecondaryButton"
-                        android:layout_width="116dp"
+                        android:layout_width="104dp"
                         android:layout_height="match_parent"
                         android:layout_marginLeft="12dp"
                         android:minWidth="0dp"
@@ -103,7 +106,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="0.72"
+            android:layout_weight="1.0"
             android:orientation="vertical">
 
             <LinearLayout
@@ -177,8 +180,8 @@
         android:id="@+id/category_section"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="18dp"
-        android:layout_marginBottom="18dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="8dp"
         android:orientation="horizontal"
         android:visibility="gone">
 
@@ -199,8 +202,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginTop="18dp"
+        android:layout_height="32dp"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -211,7 +214,7 @@
             android:layout_weight="1"
             android:text="热门推荐"
             android:textColor="@color/text_primary"
-            android:textSize="22sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
@@ -228,12 +231,12 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:columnWidth="185dp"
+        android:columnWidth="184dp"
         android:drawSelectorOnTop="true"
-        android:horizontalSpacing="18dp"
+        android:horizontalSpacing="16dp"
         android:listSelector="@drawable/bg_grid_item_selector"
-        android:numColumns="6"
-        android:paddingTop="4dp"
+        android:numColumns="5"
+        android:paddingTop="2dp"
         android:stretchMode="columnWidth"
-        android:verticalSpacing="16dp" />
+        android:verticalSpacing="12dp" />
 </LinearLayout>

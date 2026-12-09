@@ -60,6 +60,10 @@ public class HomeFragment extends Fragment {
         sectionCount = (TextView) view.findViewById(R.id.section_count);
         categorySection = (LinearLayout) view.findViewById(R.id.category_section);
         categoryRow = (LinearLayout) view.findViewById(R.id.category_row);
+        View featuredPanel = view.findViewById(R.id.home_featured_panel);
+        if (featuredPanel != null) featuredPanel.setVisibility(View.GONE);
+        View topPanel = view.findViewById(R.id.home_top_panel);
+        if (topPanel != null) topPanel.setVisibility(View.GONE);
         templateFeaturedImage = (ImageView) view.findViewById(R.id.template_featured_image);
         templateHeroTitle = (TextView) view.findViewById(R.id.template_hero_title);
         templateHeroMeta = (TextView) view.findViewById(R.id.template_hero_meta);
@@ -68,9 +72,10 @@ public class HomeFragment extends Fragment {
         GridView grid = (GridView) view.findViewById(R.id.poster_grid);
         adapter = new PosterAdapter(getActivity(), new PosterAdapter.OnPosterClickListener() {
             public void onPosterClick(MediaEntry item) { ((MainActivity) getActivity()).showDetail(item); }
-        });
+        }, false, R.layout.item_home_poster);
         adapter.attachTo(grid);
-        view.findViewById(R.id.refresh_home).setOnClickListener(new View.OnClickListener() {
+        View refreshHome = view.findViewById(R.id.refresh_home);
+        if (refreshHome != null) refreshHome.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (homePage != null && homePage.items != null && !homePage.items.isEmpty()) {
                     ((MainActivity) getActivity()).showDetail(homePage.items.get(0));
@@ -142,13 +147,16 @@ public class HomeFragment extends Fragment {
     private void showPage(TVBoxContentParser.Page page) {
         if (page == null || adapter == null || getActivity() == null) return;
         homePage = page;
+        if (page.items != null && page.items.size() > 20) {
+            page.items.subList(20, page.items.size()).clear();
+        }
         adapter.setItems(page.items);
         updateTemplateHero(page);
         SkinTheme.apply(getActivity(), SkinTemplatePreferences.get(getActivity()));
         PinyinSearchIndex.add(getActivity(), page.items);
         updateCount(page.items.size());
         showCategories(page);
-        sectionTitle.setText("\u63a8\u8350\u5185\u5bb9");
+        sectionTitle.setText("热门推荐");
     }
 
     private void updateTemplateHero(TVBoxContentParser.Page page) {
@@ -168,6 +176,13 @@ public class HomeFragment extends Fragment {
     }
 
     private void showCategories(final TVBoxContentParser.Page page) {
+        // 分类入口已在“分类”页提供，首页不再重复展示外剧、短剧等分类按钮。
+        if (categoryRow != null) categoryRow.removeAllViews();
+        if (categorySection != null) categorySection.setVisibility(View.GONE);
+        return;
+    }
+
+    private void showUnusedCategories(final TVBoxContentParser.Page page) {
         categoryRow.removeAllViews();
         if (page.categories.isEmpty() || page.items.isEmpty()) {
             categorySection.setVisibility(View.GONE);

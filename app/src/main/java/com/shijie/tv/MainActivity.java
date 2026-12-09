@@ -19,10 +19,15 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+import com.shijie.tv.data.ContentRepository;
 import com.shijie.tv.data.SourceMaintenance;
 import com.shijie.tv.data.SourceRepository;
+import com.shijie.tv.model.Episode;
 import com.shijie.tv.model.MediaEntry;
+import com.shijie.tv.model.PlayLine;
+import com.shijie.tv.model.PlayResult;
 import com.shijie.tv.model.SourceRecord;
+import com.shijie.tv.tvbox.TVBoxContentParser;
 import com.shijie.tv.ui.CategoryFragment;
 import com.shijie.tv.ui.DetailFragment;
 import com.shijie.tv.ui.HomeFragment;
@@ -90,6 +95,62 @@ public class MainActivity extends Activity {
         new Handler().postDelayed(new Runnable() {
             public void run() { if (!isFinishing()) UpdateManager.checkOnLaunch(MainActivity.this); }
         }, 5000);
+        // 调试/遥控直达：am start -n com.shijie.tv/.MainActivity -e open settings|site
+        handleOpenIntent(getIntent(), savedInstanceState == null);
+    }
+
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOpenIntent(intent, true);
+    }
+
+    private void handleOpenIntent(android.content.Intent intent, boolean allowed) {
+        if (intent == null || !allowed) return;
+        final String openTarget = intent.getStringExtra("open");
+        if (openTarget == null || openTarget.length() == 0) return;
+        final String keyword = intent.getStringExtra("kw");
+        final String siteKey = intent.getStringExtra("site");
+        final String directUrl = intent.getStringExtra("url");
+        if ("play".equals(openTarget)) {
+            new Handler().postDelayed(new Runnable() {
+                public void run() {
+                    if (isFinishing()) return;
+                    if (directUrl != null && directUrl.trim().length() > 0) debugPlayUrl(directUrl.trim());
+                    else debugPlay(keyword, siteKey);
+                }
+            }, 1500L);
+            return;
+        }
+        if ("manifest".equals(openTarget)) {
+            new Handler().postDelayed(new Runnable() {
+                public void run() {
+                    if (isFinishing()) return;
+                    android.util.Log.i("ShijieTV", "调试直达：立即同步远端源清单");
+                    com.shijie.tv.data.SourceMaintenance.runAsync(MainActivity.this, true,
+                            new com.shijie.tv.data.SourceMaintenance.Callback() {
+                                public void onFinished(com.shijie.tv.data.SourceMaintenance.Summary summary) {
+                                    String text = summary.manifestError.length() > 0
+                                            ? "清单失败：" + summary.manifestError
+                                            : "清单新增 " + summary.manifestAdded
+                                            + " / 下线 " + summary.manifestRemoved
+                                            + "，可用源 " + summary.healthySources;
+                                    android.util.Log.i("ShijieTV", "清单同步结果：" + text);
+                                    android.widget.Toast.makeText(MainActivity.this, text, android.widget.Toast.LENGTH_LONG).show();
+                                }
+                            });
+                }
+            }, 1500L);
+            return;
+        }
+        new Handler().postDelayed(new Runnable() {
+            public void run() {
+                if (!isFinishing()) {
+                    android.util.Log.i("ShijieTV", "调试直达：" + openTarget);
+                    showSettings();
+                }
+            }
+        }, 1200L);
     }
 
     protected void onStart() {
@@ -122,7 +183,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.nav_search).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSearch(); } });
         findViewById(R.id.nav_category).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showCategories(); } });
         findViewById(R.id.nav_live).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showLive(); } });
-        findViewById(R.id.nav_favorites).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showLibrary("favorite", "收藏"); } });
+        findViewById(R.id.nav_favorites).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showLibrary("favorite", "我的收藏"); } });
         findViewById(R.id.nav_history).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showLibrary("history", "播放记录"); } });
         findViewById(R.id.nav_settings).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(); } });
     }
@@ -145,6 +206,111 @@ public class MainActivity extends Activity {
     public void showLive() { replace(new LiveFragment(), R.id.nav_live, false); }
     public void showSources() { showSettings(); }
     public void showSettings() { replace(new SettingsFragment(), R.id.nav_settings, false); }
+
+    /** 调试直达：am start -e open play -e kw 片名 [-e site 影源key] —— 取片、取详情、直接起播，便于在电视上验证播放链路。 */
+    private void debugPlay(String keyword, String siteKey) {
+        final String kw = keyword == null || keyword.trim().length() == 0 ? "" : keyword.trim();
+        final String wantSite = siteKey == null ? "" : siteKey.trim();
+        if (kw.length() == 0 && wantSite.length() == 0) {
+            android.util.Log.e("ShijieTV", "调试播放缺少 kw/site 参数");
+            return;
+        }
+        final ContentRepository repository = ContentRepository.get(this);
+        ContentRepository.Callback<TVBoxContentParser.Page> picker = new ContentRepository.Callback<TVBoxContentParser.Page>() {
+            public void onSuccess(TVBoxContentParser.Page page) {
+                MediaEntry target = null;
+                if (page != null) {
+                    for (MediaEntry item : page.items) {
+                        if (item == null) continue;
+                        if (kw.length() > 0 && item.name != null && item.name.trim().equals(kw)) { target = item; break; }
+                        if (target == null) target = item;
+                    }
+                }
+                if (target == null) {
+                    android.util.Log.e("ShijieTV", "调试播放：没有取到影片 " + kw);
+                    toast("没有取到影片：" + kw);
+                    return;
+                }
+                android.util.Log.i("ShijieTV", "调试播放：命中 " + target.name + " @" + target.siteName);
+                debugPlayEntry(repository, target);
+            }
+            public void onError(Exception error) {
+                android.util.Log.e("ShijieTV", "调试播放：取片失败 " + error.getMessage());
+                toast("取片失败：" + error.getMessage());
+            }
+        };
+        if (wantSite.length() > 0) {
+            android.util.Log.i("ShijieTV", "调试播放：在影源 " + wantSite + " 里取片 " + kw);
+            repository.loadCategory(wantSite, "", 1, picker);
+        } else {
+            android.util.Log.i("ShijieTV", "调试播放：搜索 " + kw);
+            repository.search(kw, picker);
+        }
+    }
+
+    private void debugPlayEntry(final ContentRepository repository, final MediaEntry picked) {
+        repository.loadDetail(picked, new ContentRepository.Callback<MediaEntry>() {
+            public void onSuccess(final MediaEntry detail) {
+                java.util.List<PlayLine> lines = TVBoxContentParser.parseLines(detail);
+                PlayLine line = TVBoxContentParser.preferredLine(lines);
+                if (line == null || line.episodes.isEmpty()) {
+                    android.util.Log.e("ShijieTV", "调试播放：无剧集 " + detail.siteName);
+                    toast("没有可播放剧集");
+                    return;
+                }
+                final Episode episode = line.episodes.get(0);
+                android.util.Log.i("ShijieTV", "调试播放：详情站点 " + detail.siteName + " 线路 " + line.name + " 首集地址 " + episode.id);
+                repository.resolvePlayer(detail, line.name, episode.id, new ContentRepository.Callback<PlayResult>() {
+                    public void onSuccess(PlayResult result) {
+                        android.util.Log.i("ShijieTV", "调试播放：起播 " + result.url);
+                        android.content.Intent intent = new android.content.Intent(MainActivity.this, PlayerActivity.class);
+                        intent.putExtra("media", detail);
+                        intent.putExtra("play", result);
+                        intent.putExtra("episode", episode.name);
+                        intent.putExtra("episode_id", episode.id);
+                        intent.putExtra("flag", line.name);
+                        intent.putExtra("episodes", new java.util.ArrayList<Episode>(line.episodes));
+                        intent.putExtra("episode_index", 0);
+                        intent.putExtra("resume_position", 0L);
+                        startActivity(intent);
+                    }
+                    public void onError(Exception error) {
+                        android.util.Log.e("ShijieTV", "调试播放失败：" + error.getMessage());
+                        toast("解析失败：" + error.getMessage());
+                    }
+                });
+            }
+            public void onError(Exception error) {
+                android.util.Log.e("ShijieTV", "调试播放：详情失败 " + error.getMessage());
+                toast("详情失败：" + error.getMessage());
+            }
+        });
+    }
+
+    /** 调试直达：am start -e open play -e url <m3u8> —— 跳过取源，直接拿一个地址试播。 */
+    private void debugPlayUrl(String url) {
+        android.util.Log.i("ShijieTV", "调试直播：" + url);
+        MediaEntry entry = new MediaEntry();
+        entry.name = "调试";
+        entry.sourceName = "调试";
+        entry.siteName = "调试";
+        PlayResult result = new PlayResult();
+        result.url = url;
+        android.content.Intent intent = new android.content.Intent(this, PlayerActivity.class);
+        intent.putExtra("media", entry);
+        intent.putExtra("play", result);
+        intent.putExtra("episode", "调试");
+        intent.putExtra("episode_id", url);
+        intent.putExtra("flag", "调试");
+        intent.putExtra("episodes", new java.util.ArrayList<Episode>());
+        intent.putExtra("episode_index", 0);
+        intent.putExtra("resume_position", 0L);
+        startActivity(intent);
+    }
+
+    private void toast(String message) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
+    }
     public void showSkinTemplates() {
         getFragmentManager().beginTransaction()
                 .replace(R.id.content_container, new SkinTemplateFragment())
